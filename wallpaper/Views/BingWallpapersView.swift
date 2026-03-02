@@ -10,6 +10,7 @@ struct BingWallpapersView: View { // Bing 列表视图
     private let gridMinWidth: CGFloat = 280 // 卡片最小宽度
     private let gridSpacing: CGFloat = 20 // 网格间距
     private let cardHeight: CGFloat = 190 // 卡片高度
+    private let dayOptions = Array(0...15) // 可选天数
 
     var body: some View { // 主体
         ScrollView { // 滚动容器
@@ -47,24 +48,43 @@ struct BingWallpapersView: View { // Bing 列表视图
 
                 Spacer() // 占位
 
-                HStack(spacing: 8) { // 日期控制
-                    Button { // 前一天
-                        if store.dayIndex < 15 { store.dayIndex += 1 } // 向前
-                    } label: {
-                        Image(systemName: "chevron.left") // 图标
-                    }
-                    .disabled(store.dayIndex >= 15) // 超过上限
-
-                    Text(store.dayLabel) // 日期标签
+                HStack(spacing: 10) { // 时间控制
+                    Label("时间", systemImage: "calendar") // 时间标签
                         .font(.subheadline) // 字号
                         .foregroundStyle(.secondary) // 次级色
 
-                    Button { // 后一天
-                        if store.dayIndex > 0 { store.dayIndex -= 1 } // 向后
-                    } label: {
-                        Image(systemName: "chevron.right") // 图标
+                    ControlGroup { // 统一交互组
+                        Button { // 更早一天
+                            if store.dayIndex < 15 { store.dayIndex += 1 } // 向前
+                        } label: {
+                            Image(systemName: "chevron.left") // 图标
+                        }
+                        .disabled(store.dayIndex >= 15) // 超过上限
+
+                        Menu { // 下拉选择
+                            ForEach(dayOptions, id: \.self) { value in // 遍历天数
+                                Button { // 选择天数
+                                    store.dayIndex = value // 更新索引
+                                } label: {
+                                    HStack(spacing: 8) { // 对齐勾选
+                                        Image(systemName: "checkmark") // 勾选占位
+                                            .opacity(store.dayIndex == value ? 1 : 0) // 未选中隐藏
+                                        Text(dayOptionLabel(value)) // 文案
+                                    }
+                                }
+                            }
+                        } label: {
+                            Text(store.dayLabel) // 当前标签
+                                .frame(minWidth: 70) // 保持宽度
+                        }
+
+                        Button { // 更近一天
+                            if store.dayIndex > 0 { store.dayIndex -= 1 } // 向后
+                        } label: {
+                            Image(systemName: "chevron.right") // 图标
+                        }
+                        .disabled(store.dayIndex == 0) // 今天禁用
                     }
-                    .disabled(store.dayIndex == 0) // 今天禁用
                 }
             }
 
@@ -87,6 +107,15 @@ struct BingWallpapersView: View { // Bing 列表视图
                     Label("刷新", systemImage: "arrow.clockwise") // 文案
                 }
             }
+        }
+    }
+
+    private func dayOptionLabel(_ value: Int) -> String { // 天数文案
+        switch value { // 判断索引
+        case 0: return "今天" // 今天
+        case 1: return "昨天" // 昨天
+        case 2: return "前天" // 前天
+        default: return "\(value) 天前" // 更早
         }
     }
 
