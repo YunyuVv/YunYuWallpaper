@@ -30,9 +30,9 @@ final class BingPreviewWindowManager: NSObject { // 管理器
 
     @MainActor
     private func openWindow(item: BingWallpaperItem, store: BingWallpaperStore, modelContext: ModelContext) async {
-        let targetSize = await preferredWindowSize(for: item)
+        let layout = await preferredWindowLayout(for: item) // 获取窗口布局信息
         let window = NSWindow( // 创建窗口
-            contentRect: NSRect(x: 0, y: 0, width: targetSize.width, height: targetSize.height), // 初始大小
+            contentRect: NSRect(x: 0, y: 0, width: layout.size.width, height: layout.size.height), // 初始大小
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], // 顶栏按钮覆盖内容
             backing: .buffered, // 缓冲
             defer: false // 立即创建
@@ -53,6 +53,7 @@ final class BingPreviewWindowManager: NSObject { // 管理器
 
         let hosting = NSHostingView(rootView: rootView) // 宿主视图
         window.contentView = hosting // 设置内容
+        applyWindowSizing(window: window, layout: layout) // 按图片比例调整窗口
         window.center() // 居中
         window.isReleasedWhenClosed = false // 关闭不释放
 
@@ -71,15 +72,16 @@ final class BingPreviewWindowManager: NSObject { // 管理器
         NSApp.activate(ignoringOtherApps: true) // 激活应用
     }
 
-    private func preferredWindowSize(for item: BingWallpaperItem) async -> NSSize {
+    private func preferredWindowLayout(for item: BingWallpaperItem) async -> (size: NSSize, aspect: NSSize?) {
         let defaultSize = NSSize(width: 1100, height: 760)
         guard let imageSize = await fetchImageSize(for: item) else {
-            return defaultSize
+            return (defaultSize, nil)
         }
 
         let screenFrame = NSScreen.main?.visibleFrame.size ?? defaultSize
         let maxSize = NSSize(width: screenFrame.width * 0.9, height: screenFrame.height * 0.9)
-        return fittedSize(for: imageSize, maxSize: maxSize)
+        let fitted = fittedSize(for: imageSize, maxSize: maxSize)
+        return (fitted, imageSize)
     }
 
     private func fittedSize(for imageSize: NSSize, maxSize: NSSize) -> NSSize {
@@ -88,6 +90,13 @@ final class BingPreviewWindowManager: NSObject { // 管理器
         let heightRatio = maxSize.height / imageSize.height
         let scale = min(widthRatio, heightRatio, 1.0)
         return NSSize(width: imageSize.width * scale, height: imageSize.height * scale)
+    }
+
+    private func applyWindowSizing(window: NSWindow, layout: (size: NSSize, aspect: NSSize?)) { // 应用窗口尺寸与比例
+        window.setContentSize(layout.size) // 设置内容大小
+        if let aspect = layout.aspect, aspect.width > 0, aspect.height > 0 {
+            window.contentAspectRatio = aspect // 固定内容比例，避免上下留白
+        }
     }
 
     private func fetchImageSize(for item: BingWallpaperItem) async -> NSSize? {

@@ -203,27 +203,7 @@ struct BingWallpaperCard: View { // 卡片视图
             onPreview() // 触发预览
         } label: {
             ZStack(alignment: .topTrailing) { // 图片 + 状态
-                AsyncImage(url: item.fullImageURL) { phase in // 异步图片
-                    switch phase { // 状态分支
-                    case .empty: // 加载中
-                        ZStack { // 占位
-                            Rectangle().fill(.black.opacity(0.06)) // 背景
-                            ProgressView() // 进度
-                        }
-                    case .success(let image): // 成功
-                        image
-                            .resizable() // 可缩放
-                            .scaledToFill() // 填充
-                    case .failure: // 失败
-                        ZStack { // 占位
-                            Rectangle().fill(.black.opacity(0.06)) // 背景
-                            Image(systemName: "photo") // 图标
-                                .foregroundStyle(.secondary) // 次级色
-                        }
-                    @unknown default:
-                        EmptyView() // 兜底
-                    }
-                }
+                BingRemoteImageView(item: item) // 支持多级回退的图片视图
                 .frame(height: height) // 固定高度
                 .clipShape(.rect(cornerRadius: 12)) // 圆角
                 .overlay(alignment: .bottomLeading) { // 悬停文字
@@ -274,5 +254,57 @@ struct BingWallpaperCard: View { // 卡片视图
     private var backgroundStyle: some View { // 背景样式
         RoundedRectangle(cornerRadius: 12) // 圆角
             .fill(Color.clear) // 透明背景
+    }
+}
+
+// BingRemoteImageView：支持回退的远程图片
+private struct BingRemoteImageView: View { // 图片视图
+    let item: BingWallpaperItem // 数据
+    @State private var attempt: Int = 0 // 当前尝试索引
+
+    var body: some View { // 主体
+        let urls = loadURLs // 回退 URL 列表
+        let currentURL = urls[min(attempt, urls.count - 1)] // 当前 URL
+        AsyncImage(url: currentURL) { phase in // 异步加载
+            switch phase { // 分支
+            case .empty: // 加载中
+                ZStack { // 占位
+                    Rectangle().fill(.black.opacity(0.06)) // 背景
+                    ProgressView() // 进度
+                }
+            case .success(let image): // 成功
+                image
+                    .resizable() // 可缩放
+                    .scaledToFill() // 填充
+            case .failure: // 失败
+                ZStack { // 占位
+                    Rectangle().fill(.black.opacity(0.06)) // 背景
+                    Image(systemName: "photo") // 图标
+                        .foregroundStyle(.secondary) // 次级色
+                }
+                .task { // 触发回退
+                    await switchToNextURL(max: urls.count) // 进入下一 URL
+                }
+            @unknown default:
+                EmptyView() // 兜底
+            }
+        }
+    }
+
+    private var loadURLs: [URL] { // 回退列表
+        var urls: [URL] = [] // 结果
+        urls.append(item.fullImageURL) // 1080p
+        urls.append(item.uhdImageURL) // UHD
+        if let fallback = item.legacy1920URL { // 旧格式回退
+            urls.append(fallback)
+        }
+        return urls
+    }
+
+    @MainActor
+    private func switchToNextURL(max: Int) { // 切换到下一个 URL
+        if attempt + 1 < max { // 仍有候选
+            attempt += 1 // 尝试下一个
+        }
     }
 }

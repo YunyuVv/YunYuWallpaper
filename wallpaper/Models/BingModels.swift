@@ -40,6 +40,11 @@ struct BingWallpaperItem: Identifiable, Hashable { // 壁纸模型
         return URL(string: full) ?? url // 失败回退原图
     }
 
+    var legacy1920URL: URL? { // 兼容 1920 地址（不带参数）
+        let full = "https://www.bing.com\(urlBase)_1920x1080.jpg" // 拼接地址
+        return URL(string: full)
+    }
+
     private var parsedDate: Date? { // 解析日期
         return parseDateFormatter.date(from: startDate) // 解析日期
     }
