@@ -1,4 +1,5 @@
 import SwiftUI // SwiftUI 界面
+import AppKit // NSWorkspace
 import UniformTypeIdentifiers // UTType
 
 // LogsView：日志中心页面
@@ -6,6 +7,7 @@ struct LogsView: View { // 日志视图
     @State private var logCenter = LogCenter.shared // 日志中心
     @State private var searchText = "" // 搜索关键字
     @State private var selectedLevel: LogLevel? = nil // 过滤级别
+    @State private var minimumLevel: LogLevel = LogCenter.shared.minimumLevel // 采集级别
     @State private var isExporting = false // 导出面板
     @State private var exportText = "" // 导出文本
     @State private var exportName = "wallpaper-logs" // 默认文件名
@@ -25,6 +27,10 @@ struct LogsView: View { // 日志视图
             logList // 日志列表
         }
         .padding(embedded ? 0 : 12) // 内边距
+        .onChange(of: minimumLevel) { _, newValue in // 采集级别变化
+            logCenter.minimumLevel = newValue // 更新采集门槛
+            LogCenter.log("[日志] 采集级别调整为：\(newValue.rawValue)", level: .info) // 记录日志
+        }
         .fileExporter( // 导出文件
             isPresented: $isExporting, // 是否显示
             document: TextDocument(text: exportText), // 文档
@@ -47,6 +53,13 @@ struct LogsView: View { // 日志视图
                 .bold() // 加粗
 
             Spacer() // 占位
+
+            Picker("采集级别", selection: $minimumLevel) { // 采集级别
+                ForEach(LogLevel.allCases) { level in // 遍历级别
+                    Text(level.rawValue).tag(level) // 选项
+                }
+            }
+            .pickerStyle(.menu) // 菜单样式
 
             Picker("级别", selection: $selectedLevel) { // 级别筛选
                 Text("全部").tag(LogLevel?.none) // 全部
@@ -76,6 +89,11 @@ struct LogsView: View { // 日志视图
             Button("清空") { // 清空按钮
                 logCenter.clear() // 清空日志
                 LogCenter.log("[日志] 已清空日志", level: .info) // 记录日志
+            }
+
+            Button("打开日志目录") { // 打开日志目录
+                let folder = logCenter.logDirectoryURL() // 日志目录
+                NSWorkspace.shared.open(folder) // 打开 Finder
             }
         }
     }
@@ -123,6 +141,7 @@ struct LogsView: View { // 日志视图
 
     private func levelColor(_ level: LogLevel) -> Color { // 级别颜色
         switch level { // 匹配
+        case .debug: return .gray // 调试
         case .info: return .blue // 信息
         case .warning: return .orange // 警告
         case .error: return .red // 错误

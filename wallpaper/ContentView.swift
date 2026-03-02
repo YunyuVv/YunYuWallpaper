@@ -12,6 +12,7 @@ struct ContentView: View {
     enum SidebarSection: String, CaseIterable, Identifiable {
         case library = "我的壁纸" // 我的壁纸
         case bing = "Bing 壁纸" // Bing 壁纸
+        case pexels = "Pexels 壁纸" // Pexels 壁纸
         case albums = "相册" // 相册
         case rules = "规则" // 规则
         case settings = "设置" // 设置
@@ -22,6 +23,7 @@ struct ContentView: View {
             switch self { // 根据分类返回图标
             case .library: return "photo.on.rectangle" // 素材库图标
             case .bing: return "globe.asia.australia" // Bing 图标
+            case .pexels: return "sparkles.tv" // Pexels 图标
             case .albums: return "rectangle.stack" // 相册图标
             case .rules: return "clock.arrow.circlepath" // 规则图标
             case .settings: return "gearshape" // 设置图标
@@ -30,7 +32,7 @@ struct ContentView: View {
         }
 
         static var librarySections: [SidebarSection] { // 素材库分组
-            [.library, .bing] // 素材库 + Bing
+            [.library, .bing, .pexels] // 素材库 + Bing + Pexels
         }
 
         static var manageSections: [SidebarSection] { // 管理分组
@@ -67,6 +69,7 @@ struct ContentView: View {
     @State private var filterType: MediaType? = nil // 类型筛选
     @State private var showFavoritesOnly = false // 仅收藏
     @State private var bingStore = BingWallpaperStore() // Bing 壁纸状态
+    @State private var pexelsStore = PexelsWallpaperStore() // Pexels 壁纸状态
     private let albumsColumnWidth: CGFloat = 320 // 相册内容列固定宽度（最小=默认=最大）
     @AppStorage("autoCheckUpdates") private var autoCheckUpdates = true // 自动检查更新
     @AppStorage("updateFeedURL") private var updateFeedURL = "" // 更新 JSON 地址
@@ -192,7 +195,7 @@ struct ContentView: View {
     }
 
     private var usesTwoColumnLayout: Bool { // 是否使用双栏
-        sidebarSelection == .settings || sidebarSelection == .logs || sidebarSelection == .bing || sidebarSelection == .library
+        sidebarSelection == .settings || sidebarSelection == .logs || sidebarSelection == .bing || sidebarSelection == .library || sidebarSelection == .pexels
     }
 
     private var sidebarList: some View { // 侧栏列表
@@ -293,7 +296,7 @@ struct ContentView: View {
 
     private func updateColumnVisibility(for section: SidebarSection) { // 更新列显示
         switch section { // 根据模块
-        case .settings, .logs, .bing, .library:
+        case .settings, .logs, .bing, .library, .pexels:
             columnVisibility = .doubleColumn // 显示侧栏 + 中间列
         default:
             columnVisibility = .all // 显示三栏
@@ -323,6 +326,8 @@ struct ContentView: View {
             .navigationSplitViewColumnWidth(min: 300, ideal: 560, max: 960) //“我的壁纸”内容栏宽度范围，支持更大拖拽宽度。
         case .bing:
             BingWallpapersView(store: bingStore) // Bing 壁纸
+        case .pexels:
+            PexelsWallpapersView(store: pexelsStore) // Pexels 壁纸
         case .albums:
             AlbumsView(selectedAlbumID: $selectedAlbumID) // 相册列表
                 .navigationSplitViewColumnWidth( // 固定相册内容列宽度
@@ -370,6 +375,8 @@ struct ContentView: View {
                 }
             case .bing:
                 EmptyView() // Bing 壁纸使用双栏布局
+            case .pexels:
+                EmptyView() // Pexels 壁纸使用双栏布局
             case .rules:
                 if let rule = selectedRule { // 有选中规则
                     RuleDetailView(rule: rule, albums: albums) // 规则详情
