@@ -43,11 +43,28 @@ struct MediaCard: View {
     let item: MediaItem
     let isSelected: Bool
     let isActive: Bool
+    let isGalleryStyle: Bool
+    let onApply: (() -> Void)?
+    let onShowDetail: ((MediaItem) -> Void)?
+    let onToggleFavorite: (() -> Void)?
+    @State private var isHovering = false
 
-    init(item: MediaItem, isSelected: Bool, isActive: Bool = false) { // 初始化
+    init(
+        item: MediaItem,
+        isSelected: Bool,
+        isActive: Bool = false,
+        isGalleryStyle: Bool = false,
+        onApply: (() -> Void)? = nil,
+        onShowDetail: ((MediaItem) -> Void)? = nil,
+        onToggleFavorite: (() -> Void)? = nil
+    ) { // 初始化
         self.item = item // 素材
         self.isSelected = isSelected // 选中态
         self.isActive = isActive // 使用中态
+        self.isGalleryStyle = isGalleryStyle // 画廊样式
+        self.onApply = onApply // 快捷设置
+        self.onShowDetail = onShowDetail // 快捷详情
+        self.onToggleFavorite = onToggleFavorite // 快捷收藏
     }
 
     var body: some View {
@@ -71,19 +88,13 @@ struct MediaCard: View {
                     placeholder
                 }
 
+                if isGalleryStyle && isHovering { // 悬停信息层
+                    galleryOverlay // 图片优先：默认隐藏信息，悬停再显示
+                        .transition(.opacity)
+                }
+
                 if isActive { // 当前使用中
-                    ZStack { // 蒙层
-                        Rectangle()
-                            .fill(.black.opacity(0.35)) // 半透明遮罩
-                        Text("使用中") // 文案
-                            .font(.headline) // 标题
-                            .foregroundStyle(.white) // 白色
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
-                            .background(.black.opacity(0.45))
-                            .clipShape(.rect(cornerRadius: 8))
-                    }
-                    .transition(.opacity)
+                    activeBadge // 使用中角标
                 }
 
                 if isSelected {
@@ -95,14 +106,85 @@ struct MediaCard: View {
             .clipShape(.rect(cornerRadius: 22, style: .continuous)) // 四角椭圆
             .glassSelectionRing(isSelected, cornerRadius: 22) // 选中态
             .contentShape(.rect(cornerRadius: 22, style: .continuous))
+            .onHover { hovering in // 悬停态
+                withAnimation(.easeInOut(duration: 0.16)) {
+                    isHovering = hovering
+                }
+            }
 
-            Text(item.fileURL.lastPathComponent)
-                .font(.caption)
-                .lineLimit(1)
-                .foregroundStyle(.primary)
+            if !isGalleryStyle { // 非画廊模式保留底部文件名
+                Text(item.fileURL.lastPathComponent)
+                    .font(.caption)
+                    .lineLimit(1)
+                    .foregroundStyle(.primary)
+            }
         }
         .animation(Glass.animation, value: isSelected)
         .animation(Glass.animation, value: isActive)
+    }
+
+    private var activeBadge: some View { // 使用中角标
+        VStack {
+            HStack {
+                Spacer()
+                Label("使用中", systemImage: "checkmark.circle.fill")
+                    .font(.caption.bold())
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .background(.green.opacity(0.9), in: Capsule())
+                    .foregroundStyle(.white)
+                    .padding(10)
+            }
+            Spacer()
+        }
+    }
+
+    private var galleryOverlay: some View { // 画廊悬停信息层
+        VStack {
+            Spacer()
+            VStack(alignment: .leading, spacing: 8) {
+                Text(item.fileURL.lastPathComponent)
+                    .font(.headline)
+                    .lineLimit(1)
+                    .foregroundStyle(.white)
+                HStack(spacing: 8) {
+                    Label(item.type == .video ? "视频" : "图片", systemImage: item.type == .video ? "film" : "photo")
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.9))
+                    if item.isFavorite {
+                        Label("已收藏", systemImage: "heart.fill")
+                            .font(.caption)
+                            .foregroundStyle(.white.opacity(0.9))
+                    }
+                }
+                HStack(spacing: 10) {
+                    if let onApply {
+                        Button("设为壁纸") { onApply() }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.small)
+                    }
+                    if let onShowDetail {
+                        Button("详情") { onShowDetail(item) }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                    }
+                    if let onToggleFavorite {
+                        Button(item.isFavorite ? "取消收藏" : "收藏") { onToggleFavorite() }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                    }
+                }
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                LinearGradient(
+                    colors: [.black.opacity(0.78), .black.opacity(0.46), .clear],
+                    startPoint: .bottom,
+                    endPoint: .top
+                )
+            )
+        }
     }
 
     private var placeholder: some View {

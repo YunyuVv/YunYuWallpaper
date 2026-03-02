@@ -15,6 +15,7 @@ struct LibraryView: View {
 
     let onImport: () -> Void // 导入回调
     let onApply: (MediaItem) -> Void // 设置壁纸回调
+    let onShowDetail: (MediaItem) -> Void // 打开详情页回调
     @State private var showingTagEditor = false // 是否显示标签弹窗
     @State private var tagInput = "" // 标签输入
     @State private var viewMode: ViewMode = .grid // 视图模式
@@ -155,6 +156,7 @@ struct LibraryView: View {
                             minWidth: cardMinWidth, // 最小宽度
                             onSelect: { handleSelection(item) }, // 选择回调
                             onApply: { onApply(item) }, // 设置壁纸
+                            onShowDetail: { onShowDetail(item) }, // 打开详情页
                             onDelete: { deleteItem(item) }, // 删除
                             onToggleFavorite: { // 收藏切换
                                 item.isFavorite.toggle() // 切换
@@ -320,6 +322,7 @@ private struct MediaCardButton: View { // 子视图
     let minWidth: CGFloat // 最小宽度
     let onSelect: () -> Void // 选择回调
     let onApply: () -> Void // 设置壁纸
+    let onShowDetail: () -> Void // 打开详情页
     let onDelete: () -> Void // 删除
     let onToggleFavorite: () -> Void // 收藏切换
 
@@ -330,11 +333,20 @@ private struct MediaCardButton: View { // 子视图
             MediaCard( // 卡片
                 item: item, // 素材
                 isSelected: isSelected, // 选中态
-                isActive: isActive // 使用中态
+                isActive: isActive, // 使用中态
+                isGalleryStyle: true, // 画廊样式
+                onApply: onApply, // 快捷设置
+                onShowDetail: { _ in onShowDetail() }, // 快捷详情
+                onToggleFavorite: onToggleFavorite // 快捷收藏
             )
             .frame(minWidth: minWidth) // 最小宽度
         }
         .buttonStyle(.plain)
+        .simultaneousGesture( // 双击快速设置
+            TapGesture(count: 2).onEnded {
+                onApply()
+            }
+        )
         .contextMenu {
             Button("设为壁纸") { // 设置壁纸
                 onApply() // 执行

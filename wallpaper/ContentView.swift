@@ -76,6 +76,8 @@ struct ContentView: View {
     @State private var downloadProgress: Double = 0 // 下载进度
     @State private var didAutoCheckUpdate = false // 防止重复检查
     @Environment(\.colorScheme) private var colorScheme // 亮/暗模式
+    @State private var showingLibraryDetailPage = false // 我的壁纸详情页
+    @State private var libraryDetailItemID: UUID? // 详情页目标素材 ID
 
     var body: some View { // 主界面
         Group {
@@ -101,6 +103,10 @@ struct ContentView: View {
         }
         .onChange(of: sidebarSelection) { newValue in // 监听切换
             updateColumnVisibility(for: newValue) // 更新列显示
+            if newValue != .library { // 离开我的壁纸时关闭详情页
+                showingLibraryDetailPage = false
+                libraryDetailItemID = nil
+            }
         }
         .task { // 自动更新检查
             await autoCheckUpdateIfNeeded()
@@ -152,10 +158,41 @@ struct ContentView: View {
                 .padding(.top, 12)
             }
         }
+        .sheet(isPresented: $showingLibraryDetailPage) { // 我的壁纸详情页
+            NavigationStack {
+                Group {
+                    if let item = detailTargetItem { // 命中目标素材
+                        MediaDetailView(
+                            item: item,
+                            fitMode: $selectedFitMode,
+                            selectedScreenID: $selectedScreenID,
+                            isSettingWallpaper: $isSettingWallpaper
+                        ) {
+                            applyWallpaper(for: item, fitMode: selectedFitMode, screenID: selectedScreenID)
+                        }
+                    } else if !selectionIDs.isEmpty { // 多选提示
+                        ContentUnavailableView("已选择 \(selectionIDs.count) 项，可在中间栏进行批量操作", systemImage: "checkmark.circle")
+                    } else { // 无选择占位
+                        ContentUnavailableView("请选择一张图片", systemImage: "photo")
+                    }
+                }
+                .padding()
+                .navigationTitle("素材详情")
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("关闭") {
+                            showingLibraryDetailPage = false
+                            libraryDetailItemID = nil
+                        }
+                    }
+                }
+            }
+            .frame(minWidth: 820, minHeight: 620)
+        }
     }
 
     private var usesTwoColumnLayout: Bool { // 是否使用双栏
-        sidebarSelection == .settings || sidebarSelection == .logs || sidebarSelection == .bing
+        sidebarSelection == .settings || sidebarSelection == .logs || sidebarSelection == .bing || sidebarSelection == .library
     }
 
     private var sidebarList: some View { // 侧栏列表
@@ -256,7 +293,7 @@ struct ContentView: View {
 
     private func updateColumnVisibility(for section: SidebarSection) { // 更新列显示
         switch section { // 根据模块
-        case .settings, .logs, .bing:
+        case .settings, .logs, .bing, .library:
             columnVisibility = .doubleColumn // 显示侧栏 + 中间列
         default:
             columnVisibility = .all // 显示三栏
@@ -277,8 +314,13 @@ struct ContentView: View {
                 showingImporter = true // 打开导入
             } onApply: { item in
                 applyWallpaper(for: item, fitMode: selectedFitMode, screenID: selectedScreenID)
+            } onShowDetail: { item in
+                selectionIDs = [item.id] // 同步选中
+                focusedItemID = item.id // 同步焦点
+                libraryDetailItemID = item.id // 记录详情目标
+                showingLibraryDetailPage = true
             }
-            .navigationSplitViewColumnWidth(min: 300, ideal: 560, max: 760)
+            .navigationSplitViewColumnWidth(min: 300, ideal: 560, max: 960) //“我的壁纸”内容栏宽度范围，支持更大拖拽宽度。
         case .bing:
             BingWallpapersView(store: bingStore) // Bing 壁纸
         case .albums:
@@ -452,6 +494,15 @@ struct ContentView: View {
                 release: nil
             )
         }
+    }
+}
+
+private extension ContentView {
+    var detailTargetItem: MediaItem? { // 详情目标素材
+        if let libraryDetailItemID, let item = items.first(where: { $0.id == libraryDetailItemID }) {
+            return item // 优先使用显式目标
+        }
+        return selectedItem // 回退到当前选中
     }
 }
 
