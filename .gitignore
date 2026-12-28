@@ -31,6 +31,8 @@ DerivedData/
 # Swift Package Manager
 .build/
 Packages/
+# 兼容忽略大小写的 macOS 文件系统，保留仓库根目录的跨端共享模块。
+!/packages/
 .package.resolved
 
 # SwiftPM editable packages
@@ -82,3 +84,14 @@ node_modules/
 # Keep lockfiles (Package.resolved) if you want reproducible builds; currently ignored above — adjust to project policy.
 
 .shared
+
+# Next.js、Workers 与本地环境
+.next/
+.open-next/
+.wrangler/
+.pnpm-store/
+next-env.d.ts
+*.tsbuildinfo
+.env*
+!.env.example
+.dev.vars*

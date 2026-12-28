@@ -6,11 +6,18 @@ permissions:
 on:
   push:
     branches: [ "main-back" ]
+    paths:
+      - 'apps/macos/wallpaper/**'
+      - 'apps/macos/wallpaper.xcodeproj/**'
+      - 'packages/apple-core/**'
+      - '.github/workflows/build-dmg-back.yml'
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: macos-latest
+    env:
+      APP_NAME: YunYuWallpaper
 
     steps:
       - name: Checkout
@@ -26,8 +33,9 @@ jobs:
           # 禁用代码签名以避免 CI 中缺少签名证书导致构建失败。
           # 如果你需要生产签名（发布到 App Store 或有签名需求），请参考下方说明并在 workflow 中安装证书与 provisioning profile。
           xcodebuild \
-            -project wallpaper.xcodeproj \
+            -project apps/macos/wallpaper.xcodeproj \
             -scheme wallpaper \
+            -destination 'platform=macOS' \
             -configuration Release \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
@@ -37,12 +45,14 @@ jobs:
 
       - name: Create DMG
         run: |
-          APP_NAME="wallpaper"
           APP_PATH="build/Build/Products/Release/${APP_NAME}.app"
           if [ ! -d "$APP_PATH" ]; then
             echo "App not found at $APP_PATH"
             exit 1
           fi
+          # 使用构建产物的实际版本号，避免安装包与应用版本不一致。
+          APP_VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP_PATH/Contents/Info.plist")
+          echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
           STAGE_DIR="$(mktemp -d)"
           cp -R "$APP_PATH" "$STAGE_DIR/"
           ln -s /Applications "$STAGE_DIR/Applications"
@@ -51,7 +61,7 @@ jobs:
             -srcfolder "$STAGE_DIR" \
             -ov \
             -format UDZO \
-            "${APP_NAME}.dmg"
+            "${APP_NAME}-${APP_VERSION}.dmg"
           rm -rf "$STAGE_DIR"
 
       - name: Create GitHub Release
@@ -63,7 +73,7 @@ jobs:
           # Use a run-specific tag to avoid clobbering existing releases
           tag_name: "artifact-${{ github.run_number }}"
           release_name: "artifact-${{ github.run_number }}"
-          body: "Automated release for run ${{ github.run_id }} (artifact wallpaper.dmg)"
+          body: "Automated release for run ${{ github.run_id }} (artifact ${{ env.APP_NAME }}-${{ env.APP_VERSION }}.dmg)"
           draft: false
           prerelease: false
 
@@ -74,8 +84,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: wallpaper.dmg
-          asset_name: wallpaper.dmg
+          asset_path: ${{ env.APP_NAME }}-${{ env.APP_VERSION }}.dmg
+          asset_name: ${{ env.APP_NAME }}-${{ env.APP_VERSION }}.dmg
           asset_content_type: application/octet-stream
 
       - name: Print Release asset download URL
@@ -84,4 +94,4 @@ jobs:
           echo "Release 标签: ${{ steps.create_release.outputs.tag_name }}"
           echo "资产浏览下载 URL: ${{ steps.upload_release_asset.outputs.browser_download_url }}"
           echo "在浏览器中打开上述 URL 可直接下载；若使用 curl，可运行："
-          echo "curl -L -o wallpaper.dmg \"${{ steps.upload_release_asset.outputs.browser_download_url }}\""
+          echo "curl -L -o ${{ env.APP_NAME }}-${{ env.APP_VERSION }}.dmg \"${{ steps.upload_release_asset.outputs.browser_download_url }}\""

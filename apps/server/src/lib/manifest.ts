@@ -1,0 +1,66 @@
+import { z } from "zod";
+
+/** 本地发布工具和服务端共用规格，避免把用户提供的路径直接拼入对象键。 */
+export const slug = z.string().max(80).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+export const target = z.enum(["desktop", "phone", "tablet"]);
+export const mediaTypes = {
+  jpg: "image/jpeg", png: "image/png", webp: "image/webp", avif: "image/avif", heic: "image/heic",
+  mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime",
+} as const;
+
+const positive = z.int().positive();
+const file = z.strictObject({
+  mime_type: z.enum(Object.values(mediaTypes)),
+  size_bytes: positive,
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+});
+const asset = file.extend({
+  target,
+  role: z.enum(["thumbnail", "preview", "image", "video", "video_preview", "video_cover"]),
+  variant: slug,
+  width: positive.max(65535),
+  height: positive.max(65535),
+  duration_ms: positive.optional(),
+  video_codec: z.string().trim().min(1).max(64).optional(),
+  frame_rate: z.number().positive().optional(),
+}).refine(a => {
+  const video = a.role === "video" || a.role === "video_preview";
+  const fields = [a.duration_ms, a.video_codec, a.frame_rate];
+  return video === a.mime_type.startsWith("video/") &&
+    fields.every(value => (value !== undefined) === video);
+}, "视频用途、文件类型和视频元数据必须一致");
+
+/** 一个清单描述整件作品，每个列出的终端都要有唯一缩略图和至少一份成品。 */
+export const manifest = z.strictObject({
+  slug,
+  title: z.string().trim().min(1).max(160),
+  category: z.strictObject({ slug, name: z.string().trim().min(1).max(80) }),
+  source_type: z.enum(["ai", "original", "bing", "pexels", "other"]),
+  dominant_color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  description: z.string().max(2000).optional(),
+  attribution: z.string().max(500).optional(),
+  source_url: z.url({ protocol: /^https?$/ }).max(2048).optional(),
+  original: file,
+  assets: z.array(asset).min(2).max(40),
+}).refine(({ assets }) => {
+  const unique = new Set(assets.map(a => [a.target, a.role, a.variant].join("/")));
+  return unique.size === assets.length && [...new Set(assets.map(a => a.target))].every(device => {
+    const group = assets.filter(a => a.target === device);
+    return group.filter(a => a.role === "thumbnail").length === 1 &&
+      group.some(a => a.role === "image" || a.role === "video");
+  });
+}, "资源规格不能重复，每个终端都需要一张缩略图和至少一份图片或视频成品");
+
+/** 已通过发布约束的完整作品。 */
+export type Manifest = z.infer<typeof manifest>;
+
+/** 私有桶中每件作品只保留一份母版，禁止以发布资源替换原始文件。 */
+export function originalKey(id: string) {
+  return `originals/${id}`;
+}
+
+/** 文件内容变化时 URL 自动变化，避免客户端继续命中旧版 CDN 缓存。 */
+export function assetKey(id: string, item: Manifest["assets"][number]) {
+  const ext = Object.keys(mediaTypes).find(key => mediaTypes[key as keyof typeof mediaTypes] === item.mime_type);
+  return `wallpapers/${id}/${item.target}/${item.role}/${item.variant}-${item.sha256}.${ext}`;
+}

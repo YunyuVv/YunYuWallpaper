@@ -1,0 +1,11 @@
+{
+  "slug": "green-hills",
+  "title": "风过青丘",
+  "category": { "slug": "nature", "name": "自然" },
+  "source_type": "ai",
+  "original": "master.png",
+  "assets": [
+    { "target": "desktop", "role": "thumbnail", "variant": "480", "path": "small.jpg" },
+    { "target": "desktop", "role": "image", "variant": "4k", "path": "desktop.jpg" }
+  ]
+}

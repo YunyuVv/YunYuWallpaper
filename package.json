@@ -1,0 +1,15 @@
+{
+  "name": "wallpaper-workspace",
+  "private": true,
+  "packageManager": "pnpm@10.20.0",
+  "engines": {
+    "node": ">=22.14.0"
+  },
+  "scripts": {
+    "dev:server": "pnpm --filter @wallpaper/server dev",
+    "test:server": "pnpm --filter @wallpaper/server test",
+    "build:server": "pnpm --filter @wallpaper/server build",
+    "build:cloudflare": "pnpm --filter @wallpaper/server build:cloudflare",
+    "check:server": "pnpm --filter @wallpaper/server check"
+  }
+}

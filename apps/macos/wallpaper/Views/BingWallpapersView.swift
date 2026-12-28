@@ -1,0 +1,236 @@
+import AppKit // NSWorkspace
+import SwiftUI // SwiftUI 界面
+import SwiftData // SwiftData
+
+// BingWallpapersView：Bing 壁纸列表页
+struct BingWallpapersView: View { // Bing 列表视图
+    @Environment(\.modelContext) private var modelContext // 数据上下文
+    @Bindable var store: BingWallpaperStore // Bing 状态
+
+    private let gridMinWidth: CGFloat = 280 // 卡片最小宽度
+    private let gridSpacing: CGFloat = 14 // 网格间距
+    private let dayOptions = Array(0...15) // 可选天数
+
+    var body: some View {
+        ScrollView {
+            content.padding(.horizontal, 24).padding(.bottom, 24)
+        }
+        .navigationTitle("Bing 每日壁纸")
+        .toolbar { toolbar }
+        .task(id: taskKey) { await store.load() }
+    }
+
+    private var taskKey: String { "\(store.market)-\(store.dayIndex)-\(store.count)" }
+
+    // toolbar：日期直接切换，地区、数量和下载偏好放在同一菜单。
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        ToolbarItemGroup {
+            Button("更早一天", systemImage: "chevron.left") { store.dayIndex += 1 }
+                .disabled(store.dayIndex >= 15 || store.isLoading)
+            Menu(store.dayLabel) {
+                ForEach(dayOptions, id: \.self) { day in
+                    Button(dayOptionLabel(day)) { store.dayIndex = day }
+                }
+            }.disabled(store.isLoading)
+            Button("更近一天", systemImage: "chevron.right") { store.dayIndex -= 1 }
+                .disabled(store.dayIndex == 0 || store.isLoading)
+        }
+        ToolbarItemGroup {
+            Menu("筛选", systemImage: "slider.horizontal.3") {
+                Picker("地区", selection: $store.market) {
+                    ForEach(store.markets) { option in Text(option.name).tag(option.id) }
+                }
+                Picker("数量", selection: $store.count) {
+                    Text("4 张").tag(4)
+                    Text("8 张").tag(8)
+                }
+                Toggle("优先 4K", isOn: $store.preferUHD)
+            }.disabled(store.isLoading)
+            Button("刷新", systemImage: "arrow.clockwise") { Task { await store.load(refreshRoute: true) } }
+                .disabled(store.isLoading)
+        }
+    }
+
+    private func dayOptionLabel(_ value: Int) -> String { // 天数文案
+        switch value { // 判断索引
+        case 0: return "今天" // 今天
+        case 1: return "昨天" // 昨天
+        case 2: return "前天" // 前天
+        default: return "\(value) 天前" // 更早
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View { // 内容区
+        if store.isLoading && store.items.isEmpty { // 首次加载
+            VStack(spacing: 12) { // 垂直布局
+                ProgressView() // 加载圈
+                Text("正在加载 Bing 壁纸...") // 提示
+                    .foregroundStyle(.secondary) // 次级色
+            }
+            .frame(maxWidth: .infinity) // 居中
+            .padding(.vertical, 20) // 上下内边距
+        } else if let error = store.errorMessage, store.items.isEmpty { // 错误
+            VStack(spacing: 12) { // 错误容器
+                Image(systemName: "exclamationmark.triangle") // 警告图标
+                    .font(.system(size: 32)) // 图标大小
+                    .foregroundStyle(.secondary) // 次级色
+                Text("加载失败") // 标题
+                    .font(.headline) // 字号
+                Text(error) // 错误提示
+                    .foregroundStyle(.secondary) // 次级色
+                    .multilineTextAlignment(.center) // 居中
+                Button("重试") { // 重试按钮
+                    Task { await store.load(refreshRoute: true) } // 重新拉取
+                }
+            }
+            .frame(maxWidth: .infinity) // 居中
+            .padding(.vertical, 20) // 上下内边距
+        } else { // 正常列表
+            LazyVGrid( // 网格
+                columns: [GridItem(.adaptive(minimum: gridMinWidth), spacing: gridSpacing)], // 自适应列
+                spacing: gridSpacing // 行间距
+            ) {
+                ForEach(store.items) { item in // 遍历
+                    BingWallpaperCard( // 卡片
+                        item: item, // 数据
+                        isDownloading: store.downloadingIDs.contains(item.id)
+                    ) { // 左键预览
+                        BingPreviewWindowManager.shared.show( // 打开预览窗口
+                            item: item, // 壁纸数据
+                            store: store, // 状态
+                            modelContext: modelContext // 数据上下文
+                        )
+                        LogCenter.log("[Bing] 打开预览窗口：\(item.displayTitle)") // 日志
+                    }
+                    .contextMenu { // 右键菜单
+                        Button("预览") { // 预览
+                            BingPreviewWindowManager.shared.show( // 打开预览窗口
+                                item: item, // 壁纸数据
+                                store: store, // 状态
+                                modelContext: modelContext // 数据上下文
+                            )
+                            LogCenter.log("[Bing] 打开预览窗口：\(item.displayTitle)") // 日志
+                        }
+                        Button("保存到素材库") { // 保存
+                            Task { // 异步
+                                await store.downloadToLibrary(item, modelContext: modelContext) // 下载保存
+                            }
+                        }
+                        if let link = item.copyrightLink { // 版权链接
+                            Button("打开版权链接") { // 打开链接
+                                NSWorkspace.shared.open(link) // 打开浏览器
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(.vertical, 8) // 顶部间距
+        }
+    }
+}
+
+// BingWallpaperCard：壁纸卡片
+struct BingWallpaperCard: View { // 卡片视图
+    let item: BingWallpaperItem // 数据
+    let isDownloading: Bool // 下载态
+    let onPreview: () -> Void // 点击
+    @State private var isHovering = false // 悬停状态
+
+    var body: some View { // 主体
+        Button { // 点击
+            onPreview() // 触发预览
+        } label: {
+            ZStack(alignment: .topTrailing) { // 图片 + 状态
+                Color.clear
+                .aspectRatio(16 / 10, contentMode: .fit)
+                .overlay { BingRemoteImageView(item: item).id(item.url) }
+                .clipShape(.rect(cornerRadius: 12)) // 圆角
+                .overlay(alignment: .bottomLeading) { // 悬停文字
+                    if isHovering { // 仅悬停显示
+                        VStack(alignment: .leading, spacing: 6) { // 文本区
+                            Text(item.displayTitle) // 标题
+                                .font(.headline) // 标题字号
+                                .foregroundStyle(.white) // 白色
+                                .lineLimit(1) // 单行
+                            Text(item.displayDate) // 日期
+                                .font(.caption) // 小字
+                                .foregroundStyle(.white.opacity(0.85)) // 次级色
+                            Text(item.copyright) // 版权
+                                .font(.caption2) // 更小字
+                                .foregroundStyle(.white.opacity(0.8)) // 次级色
+                                .lineLimit(1) // 单行
+                        }
+                        .padding(10) // 内边距
+                        .frame(maxWidth: .infinity, alignment: .leading) // 拉伸
+                        .background { // 渐变遮罩
+                            LinearGradient(
+                                colors: [Color.black.opacity(0.65), Color.black.opacity(0.2), Color.clear],
+                                startPoint: .bottom,
+                                endPoint: .top
+                            )
+                        }
+                        .transition(.opacity) // 过渡
+                    }
+                }
+
+                if isDownloading { // 下载中
+                    ProgressView() // 进度
+                        .padding(6) // 内边距
+                }
+            }
+
+            .clipShape(.rect(cornerRadius: 12)) // 圆角
+        }
+        .buttonStyle(.plain) // 取消默认样式
+        .onHover { hovering in // 悬停触发
+            withAnimation(.easeInOut(duration: 0.15)) { // 动画
+                isHovering = hovering // 更新状态
+            }
+        }
+    }
+
+}
+
+// BingRemoteImageView：支持回退的远程图片
+private struct BingRemoteImageView: View { // 图片视图
+    let item: BingWallpaperItem // 数据
+    @State private var attempt: Int = 0 // 当前尝试索引
+
+    var body: some View { // 主体
+        let urls = item.thumbnailURLs // 回退 URL 列表
+        let currentURL = urls[min(attempt, urls.count - 1)] // 当前 URL
+        AsyncImage(url: currentURL) { phase in // 异步加载
+            switch phase { // 分支
+            case .empty: // 加载中
+                ZStack { // 占位
+                    Rectangle().fill(.black.opacity(0.06)) // 背景
+                    ProgressView() // 进度
+                }
+            case .success(let image): // 成功
+                image
+                    .resizable() // 可缩放
+                    .scaledToFill() // 填充
+            case .failure: // 失败
+                ZStack { // 占位
+                    Rectangle().fill(.black.opacity(0.06)) // 背景
+                    Image(systemName: "photo") // 图标
+                        .foregroundStyle(.secondary) // 次级色
+                }
+                .task(id: currentURL) { // 连续失败时每个地址只触发一次回退
+                    switchToNextURL(max: urls.count) // 进入下一 URL
+                }
+            @unknown default:
+                EmptyView() // 兜底
+            }
+        }
+    }
+
+    @MainActor
+    private func switchToNextURL(max: Int) { // 切换到下一个 URL
+        if attempt + 1 < max { // 仍有候选
+            attempt += 1 // 尝试下一个
+        }
+    }
+}

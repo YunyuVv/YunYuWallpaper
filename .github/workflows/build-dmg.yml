@@ -6,14 +6,18 @@ permissions:
 on:
   push:
     branches: [ "main" ]
+    paths:
+      - 'apps/macos/wallpaper/**'
+      - 'apps/macos/wallpaper.xcodeproj/**'
+      - 'packages/apple-core/**'
+      - '.github/workflows/build-dmg.yml'
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: macos-latest
     env:
-      APP_NAME: "wallpaper"
-      APP_VERSION: "1.2.4"
+      APP_NAME: YunYuWallpaper
 
     steps:
       - name: Checkout
@@ -29,8 +33,9 @@ jobs:
           # 禁用代码签名以避免 CI 中缺少签名证书导致构建失败。
           # 如果你需要生产签名（发布到 App Store 或有签名需求），请参考下方说明并在 workflow 中安装证书与 provisioning profile。
           xcodebuild \
-            -project wallpaper.xcodeproj \
+            -project apps/macos/wallpaper.xcodeproj \
             -scheme wallpaper \
+            -destination 'platform=macOS' \
             -configuration Release \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
@@ -40,13 +45,14 @@ jobs:
 
       - name: Create DMG
         run: |
-          APP_NAME="wallpaper"
-          APP_VERSION="${{ env.APP_VERSION }}"
           APP_PATH="build/Build/Products/Release/${APP_NAME}.app"
           if [ ! -d "$APP_PATH" ]; then
             echo "App not found at $APP_PATH"
             exit 1
           fi
+          # 使用构建产物的实际版本号，避免安装包与应用版本不一致。
+          APP_VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP_PATH/Contents/Info.plist")
+          echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
 
           # Prepare a temporary read-write image
           DMG_TMP="${APP_NAME}-temp.dmg"
@@ -76,23 +82,15 @@ jobs:
 
           # Create a README with installation instructions instead of executable script (avoids Gatekeeper prompts)
           cat > "$MOUNT_POINT/README.txt" <<'README'
-          安装说明
+          云屿壁纸安装说明
 
-          1) 将 "wallpaper.app" 拖到 /Applications 文件夹完成安装。
+          1) 将 "YunYuWallpaper.app" 拖到 /Applications 文件夹完成安装。
 
-          2) 如果应用无法打开，请在“终端”中运行下面的命令以清除 macOS 隔离（quarantine）标记：
-
-          xattr -cr '/Applications/wallpaper.app'
-
-          注意：如果出现权限问题，请在终端中使用 sudo：
-
-          sudo xattr -cr '/Applications/wallpaper.app'
-
-
+          2) 从旧版升级时，请先退出 wallpaper.app，避免同时运行两份应用。
           README
 
-          # Try to arrange icons (wallpaper.app left, Applications right, README center) via AppleScript -- non-fatal
-          osascript <<'AS' || true
+          # Try to arrange icons (YunYuWallpaper.app left, Applications right, README center) via AppleScript -- non-fatal
+          osascript <<AS || true
           tell application "Finder"
             try
               tell disk "$APP_NAME"

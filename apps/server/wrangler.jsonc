@@ -1,0 +1,33 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "wallpaper-server",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-17",
+  "compatibility_flags": [
+    "nodejs_compat",
+    "global_fetch_strictly_public"
+  ],
+  // 本地开发使用占位 ID，部署时替换为同一环境的数据库和两个独立的桶。
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "wallpaper-catalog-local",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "db/migrations"
+    }
+  ],
+  "r2_buckets": [
+    { "binding": "ORIGINALS", "bucket_name": "wallpaper-originals" },
+    { "binding": "PUBLIC_MEDIA", "bucket_name": "wallpaper-public" }
+  ],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "wallpaper-server"
+    }
+  ]
+}

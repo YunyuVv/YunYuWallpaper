@@ -1,0 +1,222 @@
+openapi: 3.1.0
+info:
+  title: YunYu Wallpaper API
+  version: 0.1.0
+paths:
+  /api/v1/health:
+    get:
+      operationId: getHealth
+      summary: 检查服务进程是否可用
+      responses:
+        '200':
+          description: 进程可响应请求
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    const: ok
+              example:
+                status: ok
+  /api/v1/wallpapers:
+    get:
+      operationId: listWallpapers
+      summary: 按设备查询已发布壁纸
+      parameters:
+        - $ref: '#/components/parameters/Target'
+        - in: query
+          name: category
+          schema: { $ref: '#/components/schemas/Slug' }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+        - in: query
+          name: cursor
+          description: 上页的 next_cursor，后续请求保持筛选条件相同
+          schema: { type: string }
+      responses:
+        '200':
+          description: 发布时间和 ID 倒序
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Entry' }
+                  next_cursor: { type: [string, 'null'] }
+        '400': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/v1/wallpapers/{id}:
+    get:
+      operationId: getWallpaper
+      summary: 获取作品和当前设备可下载的全部公开规格
+      parameters:
+        - $ref: '#/components/parameters/Target'
+        - in: path
+          name: id
+          required: true
+          schema: { $ref: '#/components/schemas/Slug' }
+      responses:
+        '200':
+          description: 直接从资源 URL 下载，按 sha256 校验
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Entry'
+                  - type: object
+                    required: [description, attribution, source_url, assets]
+                    properties:
+                      description: { type: [string, 'null'] }
+                      attribution: { type: [string, 'null'] }
+                      source_url: { type: [string, 'null'] }
+                      assets:
+                        type: array
+                        items:
+                          allOf:
+                            - $ref: '#/components/schemas/Asset'
+                            - type: object
+                              required: [url]
+                              properties:
+                                url: { type: string, format: uri }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/v1/admin/wallpapers:
+    post:
+      operationId: publishWallpaper
+      summary: 核对已上传的 R2 对象并按完整清单发布，重复提交替换该作品全部设备的登记
+      security:
+        - publishToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [slug, title, category, source_type, original, assets]
+              properties:
+                slug: { $ref: '#/components/schemas/Slug' }
+                title: { type: string, minLength: 1, maxLength: 160 }
+                category:
+                  type: object
+                  additionalProperties: false
+                  required: [slug, name]
+                  properties:
+                    slug: { $ref: '#/components/schemas/Slug' }
+                    name: { type: string, minLength: 1, maxLength: 80 }
+                source_type: { $ref: '#/components/schemas/Source' }
+                description: { type: string, maxLength: 2000 }
+                attribution: { type: string, maxLength: 500 }
+                source_url: { type: string, format: uri, maxLength: 2048 }
+                dominant_color: { type: string, pattern: '^#[a-fA-F0-9]{6}$' }
+                original: { $ref: '#/components/schemas/File' }
+                assets:
+                  type: array
+                  minItems: 2
+                  maxItems: 40
+                  description: 每端一张缩略图和至少一份成品。三个视频字段仅视频和视频预览必传，其他用途省略
+                  items:
+                    allOf:
+                      - $ref: '#/components/schemas/Asset'
+                      - type: object
+                        required: [target]
+                        properties:
+                          target: { $ref: '#/components/schemas/Device' }
+      responses:
+        '200':
+          description: 发布完成
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status, asset_count]
+                properties:
+                  id: { type: string }
+                  status: { const: published }
+                  asset_count: { type: integer }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '415': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes:
+    publishToken:
+      type: http
+      scheme: bearer
+  parameters:
+    Target:
+      in: query
+      name: target
+      required: true
+      schema: { $ref: '#/components/schemas/Device' }
+  responses:
+    Error:
+      description: 请求参数、发布凭据、对象核验或服务配置异常
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error: { type: string }
+              field: { type: string }
+  schemas:
+    Slug:
+      type: string
+      maxLength: 80
+      pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'
+    Device:
+      type: string
+      enum: [desktop, phone, tablet]
+    Source:
+      type: string
+      enum: [ai, original, bing, pexels, other]
+    File:
+      type: object
+      required: [mime_type, size_bytes, sha256]
+      properties:
+        mime_type:
+          type: string
+          enum: [image/jpeg, image/png, image/webp, image/avif, image/heic, video/mp4, video/webm, video/quicktime]
+        size_bytes: { type: integer, format: int64, minimum: 1 }
+        sha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+    Asset:
+      allOf:
+        - $ref: '#/components/schemas/File'
+        - type: object
+          required: [role, variant, width, height]
+          properties:
+            role:
+              type: string
+              enum: [thumbnail, preview, image, video, video_preview, video_cover]
+            variant: { $ref: '#/components/schemas/Slug' }
+            width: { type: integer, minimum: 1, maximum: 65535 }
+            height: { type: integer, minimum: 1, maximum: 65535 }
+            duration_ms: { type: [integer, 'null'], minimum: 1 }
+            frame_rate: { type: [number, 'null'], exclusiveMinimum: 0 }
+            video_codec: { type: [string, 'null'] }
+    Entry:
+      type: object
+      required: [id, slug, title, category, category_name, dominant_color, source_type, target, published_at_ms, has_image, has_video, thumbnail_url]
+      properties:
+        id: { type: string }
+        slug: { $ref: '#/components/schemas/Slug' }
+        title: { type: string }
+        category: { type: string }
+        category_name: { type: string }
+        dominant_color: { type: [string, 'null'] }
+        source_type: { $ref: '#/components/schemas/Source' }
+        target: { $ref: '#/components/schemas/Device' }
+        published_at_ms: { type: integer, format: int64 }
+        has_image: { type: boolean }
+        has_video: { type: boolean }
+        thumbnail_url: { type: string, format: uri }
