@@ -67,6 +67,7 @@ playground.xcworkspace
 
 # IDEs
 .idea/
+*.iml
 .vscode/
 
 # Other
@@ -83,7 +84,8 @@ node_modules/
 
 # Keep lockfiles (Package.resolved) if you want reproducible builds; currently ignored above — adjust to project policy.
 
-.shared
+# 项目技能的 Python 缓存
+.agents/skills/**/__pycache__/
 
 # Next.js、Workers 与本地环境
 .next/
