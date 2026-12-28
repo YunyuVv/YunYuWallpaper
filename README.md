@@ -2,6 +2,8 @@
 
 云屿壁纸支持图片和视频壁纸、多屏独立设置、自动切换与季节装饰。macOS 客户端使用 SwiftUI，图库服务使用 Next.js。各客户端独立构建，服务端使用 pnpm 工作区。仅开发 macOS 时无需安装 Node.js。
 
+[文档导航](docs/README.md) · [产品设计](docs/产品设计/README.md) · [技术架构](docs/技术架构/README.md) · [接口](docs/API接口/README.md) · [部署运维](docs/部署运维/README.md) · [知识库](docs/知识库/README.md)
+
 ## 开发入口
 
 | 目录 | 用途 | 当前状态 |
@@ -31,11 +33,10 @@ pnpm install --frozen-lockfile --ignore-scripts
 pnpm dev:server
 ```
 
-访问 [本地健康检查](http://localhost:3000/api/v1/health)。切换部署方式前参阅[服务端说明](apps/server/README.md)。
+以上命令可启动[健康检查](http://localhost:3000/api/v1/health)。首次使用图库需另行初始化本地 D1，发布还需配置令牌，详见[服务端说明](apps/server/README.md)。
 
 ## 素材与发布
 
 - [壁纸素材](壁纸素材/README.md) 保存候选与成品，[assets](assets/) 保存品牌设计资源。应用专用资源留在各自工程内。
 - 新版客户端默认读取本仓库的 [version/version.json](version/version.json)。已保存的更新源保持不变。历史版本的下载链接仍指向原仓库的实际 Release。
 - [GitHub Actions](.github/workflows/) 中的 DMG 工作流只在各自发布分支收到相关代码、工程或工作流变更时自动触发，支持手动运行。
-- [产品设计](docs/产品设计/) · [技术架构](docs/技术架构/) · [API 接口](docs/API接口/) · [部署运维](docs/部署运维/) · [项目知识库](docs/知识库/)。历史方案保留在 [AI](AI/) 与 [docs/superpowers](docs/superpowers/)，其中早期 macOS 工程和脚本路径以现在的 `apps/macos/` 为基准。
