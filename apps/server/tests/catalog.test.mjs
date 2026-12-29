@@ -603,6 +603,11 @@ test("单桶只公开缩略图和预览，签名仅指向已发布规格，原�
   await assert.rejects(assetUrl(base, "originals/hills/photo.png", "preview"));
   delete process.env.R2_SECRET_ACCESS_KEY;
   await assert.rejects(detail(db, work.slug, params, base), /R2/);
+  // 服务端直出作品页不需要签名凭据，也不能将成品地址嵌入页面。
+  const display = await detail(db, work.slug, params, base, false);
+  assert.ok(display.assets.filter(a => a.role === "image").every(a => !a.url && a.sha256));
+  assert.ok(display.assets.find(a => a.role === "preview").url.startsWith(base + "/previews/"));
+  assert.doesNotMatch(JSON.stringify(display), /X-Amz-|originals\/|downloads\//);
   Object.assign(process.env, env);
   db.sql.exec("UPDATE wallpapers SET status='archived'");
   await assert.rejects(detail(db, work.slug, params, base), { status: 404 });

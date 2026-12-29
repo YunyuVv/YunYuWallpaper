@@ -30,30 +30,34 @@ nonisolated enum YunYuError: LocalizedError {
 
 /// 浏览和下载只使用公开接口。网络和媒体文件校验均在主线程外执行。
 actor YunYuCatalogService {
-    /// 调试版默认接本机服务。正式版仅在工程配置了 HTTPS 图库地址后展示入口。
-    static let configured: YunYuCatalogService? = {
-        #if DEBUG
-        let address = ProcessInfo.processInfo.environment["YUNYU_CATALOG_URL"] ?? "http://localhost:16666"
-        #else
-        guard let address = Bundle.main.object(forInfoDictionaryKey: "YunYuCatalogURL") as? String,
-              address.hasPrefix("https://") else { return nil }
-        #endif
-        return endpoint(address).map { YunYuCatalogService(base: $0) }
-    }()
     private let session: URLSession
     private let cache: YunYuDiskCache
     private let base: URL
     /// 收藏按服务源隔离，忽略根地址结尾的斜杠。
     nonisolated let source: String
 
+    /// 源切换后取消旧会话，包括尚在下载的文件和预取任务。
+    nonisolated func cancelRequests() {
+        session.invalidateAndCancel()
+    }
+
     /// 只允许 HTTPS 或本机调试服务，阻止把后台地址、凭据或查询参数写入源地址。
     nonisolated static func endpoint(_ address: String) -> URL? {
-        guard let url = URL(string: address.trimmingCharacters(in: .whitespacesAndNewlines)),
-              let host = url.host, !host.isEmpty, url.user == nil, url.password == nil,
-              url.query == nil, url.fragment == nil, url.path.isEmpty || url.path == "/",
-              url.scheme == "https" || (url.scheme == "http" && ["localhost", "127.0.0.1"].contains(host))
+        let value = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard var parts = URLComponents(string: value, encodingInvalidCharacters: false),
+              let host = parts.host?.lowercased(), !host.isEmpty,
+              host == "localhost" || host.contains(".") || host.contains(":"),
+              parts.user == nil, parts.password == nil, parts.query == nil, parts.fragment == nil,
+              parts.percentEncodedPath.isEmpty || parts.percentEncodedPath == "/",
+              let scheme = parts.scheme?.lowercased(),
+              scheme == "https" || (scheme == "http" && ["localhost", "127.0.0.1"].contains(host)),
+              (1...65535).contains(parts.port ?? 443), !value.trimmingCharacters(in: CharacterSet(charactersIn: "/")).hasSuffix(":")
         else { return nil }
-        return url
+        parts.scheme = scheme
+        parts.host = host
+        parts.path = ""
+        if scheme == "https" && parts.port == 443 { parts.port = nil }
+        return parts.url
     }
 
     /// 独立无 Cookie 会话，限制同一域名的并发连接，不共享管理后台登录状态。
@@ -295,7 +299,7 @@ actor YunYuCatalogService {
     }
 
     /// 已有同内容文件先复核后复用。新文件带正确扩展名暂存，取消和失败均清理暂存文件。
-    func download(_ asset: YunYuAsset, title: String, directory: URL,
+    func download(_ asset: YunYuAsset, title: String, directory: URL, workID: String? = nil,
                   progress: (@Sendable (Int) -> Void)? = nil) async throws -> URL {
         try Task.checkCancellation()
         let destination = try destination(for: asset, title: title, directory: directory)
@@ -310,6 +314,15 @@ actor YunYuCatalogService {
         let (file, response) = try await session.download(from: asset.url, delegate: observer)
         defer { try? manager.removeItem(at: file) }
         try Task.checkCancellation()
+        // 用户停留在详情页时签名可能过期。仅刷新一次，不能把替换后的另一份文件当作原选择下载。
+        if (response as? HTTPURLResponse)?.statusCode == 403, let workID,
+           URLComponents(url: asset.url, resolvingAgainstBaseURL: false)?.queryItems?.contains(where: { $0.name == "X-Amz-Signature" }) == true {
+            observer?.stop()
+            let current = try await detail(id: workID)
+            guard let replacement = current.versions.first(where: { $0.id == asset.id && $0.sha256 == asset.sha256 &&
+                $0.sizeBytes == asset.sizeBytes && $0.mimeType == asset.mimeType }) else { throw YunYuError.withdrawn }
+            return try await download(replacement, title: title, directory: directory, progress: progress)
+        }
         try validate(response)
         if let observer, let bytes = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize {
             observer.update(bytes: Int64(bytes))

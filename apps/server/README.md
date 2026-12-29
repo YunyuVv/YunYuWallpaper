@@ -1,6 +1,6 @@
 # 云屿壁纸 · YunYu Wallpaper Server
 
-Next.js 提供[图库 API](../../packages/api-contracts/openapi.yaml)。Cloudflare Workers 使用 D1 与 R2 绑定，Docker 使用 PostgreSQL 与 R2 S3 接口。两端按数据库类型选择[编号迁移](db/README.md)。服务启动和构建均不执行迁移。支持[管理后台](../../docs/产品设计/管理后台/README.md)和[发布命令](../../tools/publish/README.md)。
+Next.js 提供[访客网站](../../docs/产品设计/README.md#访客网站)和[图库 API](../../packages/api-contracts/openapi.yaml)。Cloudflare Workers 使用 D1 与 R2 绑定，Docker 使用 PostgreSQL 与 R2 S3 接口。两端按数据库类型选择[编号迁移](db/README.md)。服务启动和构建均不执行迁移。支持[管理后台](../../docs/产品设计/管理后台/README.md)和[发布命令](../../tools/publish/README.md)。
 
 ## 本地运行
 
@@ -14,7 +14,7 @@ pnpm --filter @wallpaper/server exec wrangler d1 migrations apply DB --local
 pnpm dev:server
 ```
 
-后续从仓库根目录运行 `pnpm dev:server`，固定监听 `127.0.0.1:16666`。打开 [http://localhost:16666/admin](http://localhost:16666/admin)，输入 `apps/server/.env.development.local` 中的 `ADMIN_PASSWORD`。该文件只用于本机开发，不提交到 Git。密码至少 16 位，留空禁用登录。若终端已导出同名变量，优先使用终端设置。已有环境先备份，再按[升级说明](db/README.md)补齐到 0004。
+后续从仓库根目录运行 `pnpm dev:server`，固定监听 `127.0.0.1:16666`。访问[壁纸网站](http://localhost:16666/)无需登录。网站默认与后台使用同一套数据，可单独[切换网页图库](#网页图库地址)，公开页面只列出已发布且分类可见的桌面作品。管理时打开 [http://localhost:16666/admin](http://localhost:16666/admin)，输入 `apps/server/.env.development.local` 中的 `ADMIN_PASSWORD`。该文件只用于本机开发，不提交到 Git。密码至少 16 位，留空禁用登录。若终端已导出同名变量，优先使用终端设置。已有环境先备份，再按[升级说明](db/README.md)补齐到 0004。
 
 默认的 `pnpm dev:server` 使用[本机 SQLite 与模拟双桶](db/README.md)，重启后继续读取 `apps/server/.wrangler/state/v3/`，无需重新建库或导入壁纸。仅在隔离测试时指定其他 `WALLPAPER_LOCAL_STATE`。不要在本地 D1 模式设置 `DATABASE_URL`。打开后台「系统设置 → API 文档」或直接访问[本机接口文档](http://localhost:16666/admin/api-docs)和 [OpenAPI](http://localhost:16666/openapi.yaml)。
 
@@ -29,6 +29,24 @@ curl -fsS 'http://localhost:16666/api/v1/wallpapers/summer-breeze?target=desktop
 ```
 
 [客户端接口](../../docs/API接口/README.md)支持首页、分类、专题及关键词搜索。壁纸列表默认按发布时间、作品 slug 倒序排列。公开的 `id` 仍为 slug。继续翻页时保留 `target` 及可选的 `category`、`q`、`sort`，把上页的 `next_cursor` 作为 `cursor` 传入，值为 null 时结束。客户端从详情的 `assets` 选择规格并直接访问 `url`。仅开发模式有模拟公开桶的下载路由。
+
+## 网页图库地址
+
+`apps/server/.env.development.local` 中的 `NEXT_PUBLIC_WEB_CATALOG_URL` 留空或省略时，[访客网站](http://localhost:16666/)使用本站 `/api/v1`。开发环境返回的图片路径含 `/api/v1/local-assets/`，来自本机模拟桶。
+
+本机调试外部图库时，可以在上述文件里填写 HTTPS 根地址并重启开发服务。也可从仓库根目录临时启动，以下示例需替换为实际图库域名。
+
+```sh
+NEXT_PUBLIC_WEB_CATALOG_URL=https://gallery.example.com pnpm dev:server
+```
+
+只填 API 所在站点的根地址，不填 `/api/v1`、CDN 地址或密钥。[独立页面](../../docs/产品设计/README.md#访客网站)由服务端加载首屏数据，浏览器按返回的地址直连 CDN。在壁纸库中输入关键词可检查 `/web-api/wallpapers` 请求和图片域名。清空配置并重启即可恢复。同一时间只运行一个 16666 服务。
+
+此项不改变 `/admin`、原生客户端、本站数据库或 `MEDIA_BASE_URL`。发布构建时已固定该公开值，部署后只改运行时变量不会切换。前后台同站部署通常留空。
+
+## 独立页面检查
+
+从仓库根目录运行 `pnpm dev:server`，访问[壁纸库](http://localhost:16666/wallpapers)，用当前已上架作品和分组的 slug 检查 `/wallpapers/<slug>`、`/categories/<slug>` 和 `/collections/<slug>`。刷新和复制分享应保留作品。空专题库可访问 [专题目录](http://localhost:16666/collections)，不存在的详情应返回 404。另核对 [sitemap.xml](http://localhost:16666/sitemap.xml)、[robots.txt](http://localhost:16666/robots.txt)、[下载页](http://localhost:16666/download)和原后台。外部反向代理需保留站点 Host 和协议，以便生成正确的绝对链接。
 
 ## 验证与部署
 

@@ -216,7 +216,7 @@ export async function list(db: CatalogStore, params: URLSearchParams, base: stri
 }
 
 /** 详情与资源同一次查询，避免下架或重新发布时返回不同版本的内容。 */
-export async function detail(db: CatalogStore, id: string, params: URLSearchParams, base: string) {
+export async function detail(db: CatalogStore, id: string, params: URLSearchParams, base: string, includeDownloads = true) {
   const device = target.parse(params.get("target"));
   const rows = await db.query<Entry & {
     description: string | null; attribution: string | null; source_url: string | null;
@@ -230,7 +230,8 @@ export async function detail(db: CatalogStore, id: string, params: URLSearchPara
     WHERE e.slug=? AND e.target=? ORDER BY a.role, a.variant`, slug.parse(id), device]);
   if (!rows.length) throw new ApiError(404, "未找到适用于该设备的壁纸");
   const assets = await Promise.all(rows.map(async a => ({
-    role: a.role, variant: a.variant, url: await assetUrl(base, a.object_key, a.role), mime_type: a.mime_type,
+    role: a.role, variant: a.variant, // 网页首屏只用预览和规格，点击下载时另行核验并签名。
+    url: !includeDownloads && (a.role === "image" || a.role === "video") ? "" : await assetUrl(base, a.object_key, a.role), mime_type: a.mime_type,
     width: a.width, height: a.height, size_bytes: Number(a.size_bytes), sha256: a.sha256,
     duration_ms: a.duration_ms === null ? null : Number(a.duration_ms), video_codec: a.video_codec,
     frame_rate: a.frame_rate,

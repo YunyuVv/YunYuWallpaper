@@ -19,6 +19,11 @@ struct WallpaperGalleryChecks {
         let schema = Schema([MediaItem.self, YunYuFavorite.self, Album.self, Rule.self, ScreenProfile.self, History.self])
         let container = try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let snapshots = GallerySnapshots(container: container, defaults: defaults, destination: destination)
+        let configuration = YunYuCatalogConfiguration(defaults: defaults, fallback: YunYuCatalogConfiguration.production)
+        try YunYuCatalogChecks.configuration(configuration, defaults: defaults)
+        let settings = YunYuCatalogSettingsSection(configuration: configuration).padding(24)
+        try await snapshots.save(settings, name: "catalog-settings", width: 760, height: 200, dark: false)
+        try await snapshots.save(settings, name: "catalog-settings-narrow", width: 360, height: 220, dark: true)
         try await StorageChecks.run(root: root) { service in
             let section = StorageSettingsSection(manageMedia: {}, service: service).padding(24)
             try await snapshots.save(section, name: "storage", width: 760, height: 410, dark: false)
@@ -95,8 +100,9 @@ struct WallpaperGalleryChecks {
         try YunYuFavoriteChecks.persistence(root: root)
         try await YunYuFavoriteChecks.disk(root: root)
         if let address = ProcessInfo.processInfo.environment["YUNYU_CHECK_URL"] {
-            guard let base = YunYuCatalogService.endpoint(address),
-                  ["localhost", "127.0.0.1"].contains(base.host) else { throw YunYuError.invalidAddress }
+            let production = YunYuCatalogConfiguration.production
+            guard let base = address == "production" ? production : YunYuCatalogService.endpoint(address),
+                  base == production || ["localhost", "127.0.0.1"].contains(base.host) else { throw YunYuError.invalidAddress }
             try await YunYuFavoriteChecks.freshness(base: base, root: root)
             let service = YunYuCatalogService(base: base, cache: YunYuDiskCache(root: root.appending(path: "CatalogCache")))
             let first = try await YunYuCatalogChecks.check(service: service, directory: root, context: container.mainContext,

@@ -52,9 +52,11 @@ export async function prepare(filename) {
     specs.push({ ...spec, ...await inspect(file, false) });
   }
   const item = manifest.parse({ ...work, original: await inspect(source, true), assets: specs });
+  const master = originalKey(item.slug, item.original);
   return { item, uploads: [
-    { path: source, key: originalKey(item.slug, item.original), privateFile: true, meta: item.original },
-    ...item.assets.map((meta, i) => ({ path: files[i], key: assetKey(item.slug, meta), privateFile: false, meta })),
+    { path: source, key: master, privateFile: true, meta: item.original },
+    ...item.assets.map((meta, i) => ({ path: files[i], key: assetKey(item.slug, meta, item.original), privateFile: false, meta }))
+      .filter(upload => upload.key !== master),
   ] };
 }
 
@@ -111,6 +113,7 @@ async function main() {
   if (!filename || extra.length || !["--dry-run", "--local", "--remote"].includes(mode)) {
     throw new Error("用法 node tools/publish/index.mjs 清单.json [--dry-run|--local|--remote]");
   }
+  if (mode === "--local" && process.env.R2_BUCKET) throw new Error("本地双桶发布请取消 R2_BUCKET");
   const { item, uploads } = await prepare(filename);
   if (mode === "--dry-run") return console.log(JSON.stringify(item, null, 2));
   const token = process.env.PUBLISH_TOKEN;

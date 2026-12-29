@@ -24,11 +24,15 @@ export async function generate(input, directory, slug, title, category, name, so
   const header = frame(original, ["-c:v", "wrapped_avframe",
     "-f", "framehash", "pipe:1"]).toString().match(/#dimensions\s+0:\s+(\d+)x(\d+)/);
   if (!header) throw new Error("无法读取图片方向");
-  const specs = imageSpecs(Number(header[1]), Number(header[2]));
+  const specs = imageSpecs(Number(header[1]), Number(header[2]), Boolean(process.env.R2_BUCKET));
   await mkdir(output);
   let dominant_color;
   const assets = [];
   for (const { role, width, height, variant } of specs) {
+    if (process.env.R2_BUCKET && role === "image" && width === +header[1] && height === +header[2]) {
+      assets.push({ target, role, variant, path: relative(output, original) });
+      continue;
+    }
     const path = role + "-" + variant + ".jpg";
     const file = join(output, path);
     const filter = "format=rgba,split=2[fg][bg];[bg]lutrgb=r=255:g=255:b=255:a=255[white];" +

@@ -3,6 +3,7 @@ import SwiftUI // SwiftUI 界面
 
 // SettingsView：全局设置
 struct SettingsView: View {
+    let catalog: YunYuCatalogConfiguration
     let manageMedia: () -> Void
     @AppStorage("autoLaunchEnabled") private var autoLaunchEnabled = false // 开机自启
     @AppStorage("menuBarEnabled") private var menuBarEnabled = false // 菜单栏
@@ -32,6 +33,7 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 28) {
                     systemSection
                     appearanceSection
+                    YunYuCatalogSettingsSection(configuration: catalog)
                     performanceSection
                     StorageSettingsSection(manageMedia: manageMedia)
                     updateSection

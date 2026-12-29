@@ -6,6 +6,7 @@ import UniformTypeIdentifiers // 文件类型识别
 
 // ContentView：主界面，包含侧栏、列表和详情预览
 struct ContentView: View {
+    @State private var catalog = YunYuCatalogConfiguration()
     @AppStorage("themeColorHex") private var themeColorHex = ThemeColor.defaultHex // 主题色
     @AppStorage("sidebarSelectionStyle") private var sidebarSelectionStyle = "custom" // 侧栏选中样式
     // SidebarSection：以浏览、来源和桌面操作分组，日志在监控与诊断中查看。
@@ -175,7 +176,7 @@ struct ContentView: View {
     private var sidebarGroups: some View {
         sidebarRows([.discover, .favorites, .library])
         Section {
-            if YunYuCatalogService.configured != nil { sidebarRows([.yunyu]) }
+            sidebarRows([.yunyu])
             sidebarRows([.bing, .pexels])
         } header: { sidebarHeading("在线探索") }
         Section { sidebarRows([.rules, .seasonalDecoration]) } header: { sidebarHeading("桌面") }
@@ -252,13 +253,14 @@ struct ContentView: View {
                         category: $libraryCategory, showFavoritesOnly: $showFavoritesOnly,
                         favoritesPage: sidebarSelection == .favorites,
                         yunYuTarget: YunYuDisplayTarget(screenID: selectedScreenID, fitMode: selectedFitMode),
+                        yunYuService: catalog.service,
                         onImport: { showingImporter = true }, onApply: apply, onShowDetail: { preview = $0 })
                 .id(sidebarSelection)
+                .id(catalog.service.source)
         case .yunyu:
-            if let service = YunYuCatalogService.configured {
-                YunYuGalleryView(service: service, onApply: apply,
-                                 target: YunYuDisplayTarget(screenID: selectedScreenID, fitMode: selectedFitMode))
-            }
+            YunYuGalleryView(service: catalog.service, onApply: apply,
+                             target: YunYuDisplayTarget(screenID: selectedScreenID, fitMode: selectedFitMode))
+                .id(catalog.service.source)
         case .bing:
             BingWallpapersView(store: bingStore) // Bing 壁纸
         case .pexels:
@@ -268,7 +270,7 @@ struct ContentView: View {
         case .seasonalDecoration:
             SeasonalAtmosphereSettingsView() // 独立双栏季节装饰配置页
         case .settings:
-            SettingsView { browse(.library, type: nil) }
+            SettingsView(catalog: catalog) { browse(.library, type: nil) }
         }
     }
 

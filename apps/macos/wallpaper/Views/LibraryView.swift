@@ -39,7 +39,7 @@ struct LibraryView: View {
 
     let favoritesPage: Bool
     var yunYuTarget = YunYuDisplayTarget()
-    var yunYuService = YunYuCatalogService.configured
+    var yunYuService: YunYuCatalogService?
     @Query(sort: \YunYuFavorite.addedAt, order: .reverse) private var onlineFavorites: [YunYuFavorite]
     @State private var onlineSelection: YunYuPreview?
     @State private var scope = FavoriteScope.all

@@ -248,10 +248,10 @@ extension MediaImportService {
 
     /// 已校验文件位于素材库内，使用同一容器登记元数据，不再复制大文件或跨线程传递 SwiftData 对象。
     static func importYunYu(_ asset: YunYuAsset, title: String, category: String, service: YunYuCatalogService,
-                            context: ModelContext, directory: URL? = nil,
+                            context: ModelContext, directory: URL? = nil, workID: String? = nil,
                             progress: (@Sendable (Int) -> Void)? = nil) async throws -> MediaItem {
         let root = try directory ?? appMediaDirectory()
-        let file = try await service.download(asset, title: title, directory: root, progress: progress)
+        let file = try await service.download(asset, title: title, directory: root, workID: workID, progress: progress)
         try Task.checkCancellation()
         // SwiftData 对 URL 的存储表示可能不同，先按大小缩小范围，再核对摘要目录内的标准路径。
         let path = file.resolvingSymlinksInPath().standardizedFileURL.path

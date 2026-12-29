@@ -1,6 +1,6 @@
-# 图库服务与管理后台
+# 图库服务、访客网站与管理后台
 
-管理页面和 API 共用 [apps/server](../../../apps/server/) 一个 Next.js 工程。先按[服务端说明](../../../apps/server/README.md)启动本地环境。修改前确认请求来自网页、发布工具还是公开客户端，三个入口的权限和写入范围不同。
+访客网站、管理页面和 API 共用 [apps/server](../../../apps/server/) 一个 Next.js 工程。先按[服务端说明](../../../apps/server/README.md)启动本地环境。修改前确认请求来自网页、发布工具还是公开客户端，三个入口的权限和写入范围不同。
 
 ## 技术栈与目录
 
@@ -8,6 +8,7 @@
 
 | 位置 | 维护内容 |
 | --- | --- |
+| [src/app/(web)/](../../../apps/server/src/app/%28web%29/) | 各目录的 `page.tsx` 提供[独立页面](../../产品设计/README.md#访客网站)，`server.ts` 查询首屏和元数据，`routes.ts` 规范地址，`browse.tsx` 暂存翻图来源，`gallery.tsx` 管理导航、列表与收藏，`stage.tsx` 负责预览与规格，`catalog.ts` 封装浏览器请求，`gallery.module.css` 控制响应式布局 |
 | [src/app/admin/page.tsx](../../../apps/server/src/app/admin/page.tsx) | 登录、分区导航、概览、查询状态、分组和设置。[shared.tsx](../../../apps/server/src/app/admin/shared.tsx) 管理页面请求、弹窗和浏览器偏好，[admin.css](../../../apps/server/src/app/admin/admin.css) 管理样式 |
 | [src/app/admin/catalog.tsx](../../../apps/server/src/app/admin/catalog.tsx) | 壁纸管理的看图、网格、列表、组合筛选及翻页。概览复用网格。看图模式按当前规格展示静态预览和配色，同页缩略图用作品 ID 关联选择。打开大图才加载分发成品或播放视频 |
 | [src/app/admin/api-docs/](../../../apps/server/src/app/admin/api-docs/page.tsx) | 后台设置页提供接口说明和请求示例。[契约路由](../../../apps/server/src/app/openapi.yaml/route.ts)构建时从共享 OpenAPI 生成静态 `/openapi.yaml`，Workers 构建由[静态资源脚本](../../../apps/server/scripts/cloudflare-assets.mjs)将契约复制进 ASSETS，运行时不读仓库 |
@@ -41,6 +42,16 @@
 [发布接口](../../../apps/server/src/app/api/v1/admin/wallpapers/route.ts)先鉴权，再核对两类对象的大小、类型和上传时记录的摘要。[数据库适配层](../../../apps/server/src/lib/database.ts)通过 D1 批处理或 PostgreSQL 事务写入完整清单。失败时数据库回滚，已经上传的对象仍在桶里，可供重试复用。
 
 工具通过 `PUBLISH_TOKEN` 调用 `POST /api/v1/admin/wallpapers`。同一 slug 会替换全部设备的资源登记，保留作品编号、创建时间和首次发布时间。同一设备、用途、规格沿用原有资源编号，删除清单未保留的规格。调整清单或 R2 客户端路径时同步核对仓库根目录的 `tools/publish/index.mjs`，该工具直接导入服务端的 `manifest.ts` 和 `r2.ts`。
+
+## 访客网站
+
+路由组 `(web)` 不进入 URL。网站、管理后台和服务共享构建，默认使用本站数据源。首页、列表、分类、专题和作品详情按请求渲染。本站模式直接复用图库查询，外部模式由服务端请求配置的公开接口。首屏与页面元数据在单次请求中复用查询，展示详情排除临时成品链接。搜索和翻页在浏览器调用公开列表，不带管理 Cookie。切换条件时取消旧请求，预览加载失败时回退到缩略图。
+
+独立页面使用 Next.js Link，网格关闭批量预取。返回列表时从共享布局恢复最近一次打开作品前的列表和滚动位置。旧片段地址在浏览器转换为稳定路径。无效、下架、隐藏和空分类或专题返回 404。公开页生成规范链接和分享元数据，[网站地图](../../../apps/server/src/app/sitemap.ts)按桌面游标遍历公开目录和作品，[抓取规则](../../../apps/server/src/app/robots.ts)排除管理页、接口和本机收藏。
+
+[source.ts](../../../apps/server/src/app/%28web%29/source.ts) 规范化 `NEXT_PUBLIC_WEB_CATALOG_URL`。留空时直接调用本站公开接口，外部模式下浏览器经[只读转发路由](../../../apps/server/src/app/%28web%29/web-api/%5B...path%5D/route.ts)查询指定站点。目标由构建配置决定，限定桌面首页、分类、专题、作品列表、详情和附件地址，不转发凭据，不跟随重定向，不代理图片。远端失败不自动切换数据源。验证见[专项测试](../../../apps/server/tests/web-catalog.test.mjs)。
+
+分享只写入作品 slug。收藏使用 `localStorage` 的 `yunyu.web.favorites.v1` 保存展示摘要，外部图库追加规范化来源作为后缀，打开时重新查详情。点击下载调用[附件接口](../../../apps/server/src/app/api/v1/wallpapers/%5Bid%5D/download/route.ts)，`browserDownload` 通过公开视图重新匹配 slug、设备和成品摘要，不接收对象键或自定义文件名。单桶签名包含附件文件名，本机模拟桶使用同源下载。失败时允许重新选择或重试。网页只取链接，文件传输与保存交给浏览器。
 
 ## 单管理员后台
 

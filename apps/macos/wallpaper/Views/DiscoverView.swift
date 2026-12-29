@@ -69,9 +69,9 @@ struct DiscoverView: View {
                     if search.isEmpty && items.count < 4 {
                         VStack(alignment: .leading, spacing: 12) {
                             Text("在线探索").font(.title2.bold())
-                            let columns = width < 432 ? 1 : (width >= 700 && YunYuCatalogService.configured != nil ? 3 : 2)
+                            let columns = width < 432 ? 1 : (width >= 700 ? 3 : 2)
                             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: columns), spacing: 16) {
-                                if YunYuCatalogService.configured != nil { source(.yunyu, palette: .sunset) }
+                                source(.yunyu, palette: .sunset)
                                 source(.bing, palette: .ocean)
                                 source(.pexels, palette: .desert)
                             }

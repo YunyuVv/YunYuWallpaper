@@ -22,7 +22,7 @@ pnpm --filter @wallpaper/server preview:cloudflare
 | --- | --- |
 | `account_id`、`name`、`services` | 目标账号和 Worker，`WORKER_SELF_REFERENCE` 指向自身 |
 | `main`、`assets` | 路径相对本机配置文件，分别为 `../apps/server/.open-next/worker.js`、`../apps/server/.open-next/assets`，资产绑定 `ASSETS` |
-| `routes` | 业务主机名，`custom_domain: true`。关闭 `workers_dev` 和 `preview_urls`。后台 `/admin`，客户端 `/api/v1` |
+| `routes` | 业务主机名，`custom_domain: true`。关闭 `workers_dev` 和 `preview_urls`。访客网站 `/`，后台 `/admin`，客户端 `/api/v1` |
 | `d1_databases` | 绑定 `DB`，填真实数据库名与 ID，`migrations_dir` 为 `../apps/server/db/migrations` |
 | `r2_buckets` | 仅绑定 `MEDIA`，指向启用路径限制的单桶 |
 | `vars` | `R2_BUCKET` 与绑定的桶名一致，`R2_ACCOUNT_ID` 为桶所属账号，`MEDIA_BASE_URL` 为对应 CDN 的 HTTPS 根地址 |
@@ -40,3 +40,13 @@ pnpm --dir apps/server exec wrangler deploy --config ../../localDocs/wrangler.pr
 ```
 
 用项目的构建命令确保 OpenAPI 契约复制到 ASSETS。上线检查包含管理员登录、匿名访问拒绝、数据库读取、`/openapi.yaml` 内容、预览缓存、签名下载和过期拒绝。生产禁用模拟桶路由。
+
+## 在 macOS 复制生产后台密码
+
+在已保存生产密码的 Mac 上执行以下命令，从登录钥匙串复制密码，粘贴到正式站点的 `/admin` 登录页。命令不会在终端显示密码。
+
+```sh
+security find-generic-password -s YunYuWallpaper-Production-Admin -w | tr -d '\n' | pbcopy
+```
+
+登录后可用 `pbcopy < /dev/null` 清空剪贴板。若钥匙串中没有该条目，先确认当前 Mac 用户和凭据存储位置。

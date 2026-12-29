@@ -57,7 +57,7 @@ final class YunYuTransfer {
         defer { if request == job { request = nil } }
         do {
             let item = try await MediaImportService.importYunYu(asset, title: work.title, category: work.categoryName,
-                service: service, context: context, directory: directory) { [weak self] value in
+                service: service, context: context, directory: directory, workID: work.id) { [weak self] value in
                     Task { @MainActor in
                         guard let self, self.request == job, value > self.percent else { return }
                         self.percent = value

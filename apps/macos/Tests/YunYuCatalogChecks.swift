@@ -4,6 +4,33 @@ import SwiftData
 
 /// 用临时目录和内存模型验证公开图库，不写入正式偏好、素材库或桌面。
 enum YunYuCatalogChecks {
+    /// 在独立偏好域验证默认地址、输入校验、重启读取和恢复默认，不访问测试域名。
+    static func configuration(_ configuration: YunYuCatalogConfiguration, defaults: UserDefaults) throws {
+        let production = YunYuCatalogConfiguration.production
+        precondition(configuration.service.source == production.absoluteString)
+        let initial = configuration.service
+        for invalid in ["", "http://example.com", "https://name:pass@example.com", "example.com/admin",
+                        "example.com/api/v1", "example.com?q=1", "example.com#test", "example.com:65536", "invalid address"] {
+            do {
+                try configuration.save(invalid)
+                preconditionFailure("不应接受无效的根地址")
+            } catch YunYuError.invalidAddress {}
+        }
+        precondition(configuration.service === initial)
+        try configuration.save("  Gallery.Example.com:443/ ")
+        precondition(configuration.service.source == "https://gallery.example.com" && configuration.service !== initial)
+        let saved = configuration.service
+        try configuration.save("https://gallery.example.com")
+        precondition(configuration.service === saved)
+        let reopened = YunYuCatalogConfiguration(defaults: defaults)
+        precondition(reopened.service.source == saved.source)
+        try configuration.save("http://localhost:16666")
+        precondition(configuration.service.source == "http://localhost:16666")
+        try configuration.save(production.absoluteString)
+        precondition(YunYuCatalogConfiguration(defaults: defaults).service.source == production.absoluteString)
+        print("图库地址校验、切换、重新打开与恢复默认通过")
+    }
+
     /// 每次画廊检查都验证协议解码、资源选择和地址范围，不依赖外部服务。
     static func offline() throws {
         precondition(YunYuCatalogService.endpoint("http://localhost:16666") != nil)
@@ -71,7 +98,7 @@ enum YunYuCatalogChecks {
         precondition(detail.recommendedVersion(screens: [], fitMode: .fill)?.width == 3840)
     }
 
-    /// 限定本机服务。默认只读列表，显式开启导入检查时最多下载一张图片和一条视频。
+    /// 仅在指定的本机或正式服务联调。默认只读列表，显式开启导入检查时最多下载一张图片和一条视频。
     static func check(service: YunYuCatalogService, directory: URL, context: ModelContext,
                       importFiles: Bool, snapshots: GallerySnapshots) async throws -> YunYuWork? {
         do {

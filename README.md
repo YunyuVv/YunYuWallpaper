@@ -8,8 +8,8 @@
 
 | 目录 | 用途 | 当前状态 |
 | --- | --- | --- |
-| [apps/macos](apps/macos/README.md) | SwiftUI 壁纸客户端、独立测试和检查脚本 | Debug 可连接[本机图库](apps/macos/README.md)，使用 [Xcode 打开](apps/macos/wallpaper.xcodeproj) |
-| [apps/server](apps/server/README.md) | Next.js 服务 | [管理后台](docs/产品设计/管理后台/README.md)、图库和发布接口 |
+| [apps/macos](apps/macos/README.md) | SwiftUI 壁纸客户端、独立测试和检查脚本 | 默认连接正式图库，支持[更改服务地址](apps/macos/README.md#云屿图库地址)，使用 [Xcode 打开](apps/macos/wallpaper.xcodeproj) |
+| [apps/server](apps/server/README.md) | Next.js 服务 | [访客网站](docs/产品设计/README.md#访客网站)、[管理后台](docs/产品设计/管理后台/README.md)、图库和发布接口 |
 | [Windows](apps/windows/) · [iOS](apps/ios/) · [Android](apps/android/) | 各平台原生客户端 | 预留目录，尚未初始化平台工程 |
 | [packages/api-contracts](packages/api-contracts/openapi.yaml) | 多端接口定义 | OpenAPI 图库与发布契约 |
 | [apple-core](packages/apple-core/) · [media-processing](packages/media-processing/) · [storage](packages/storage/) | Apple 公共逻辑、媒体处理与存储 | 共享静态图规格与主色采样，其他模块预留 |
@@ -33,7 +33,7 @@ pnpm install --frozen-lockfile --ignore-scripts
 pnpm dev:server
 ```
 
-开发服务固定监听本机 16666 端口，可访问[管理后台](http://localhost:16666/admin)和[健康检查](http://localhost:16666/api/v1/health)。首次使用图库需另行初始化本地 D1，网页管理需设置管理员密码，命令行发布另配令牌，详见[服务端说明](apps/server/README.md)。
+开发服务固定监听本机 16666 端口，可访问[壁纸网站](http://localhost:16666/)、[管理后台](http://localhost:16666/admin)和[健康检查](http://localhost:16666/api/v1/health)。首次使用图库需另行初始化本地 D1，网页管理需设置管理员密码，命令行发布另配令牌，详见[服务端说明](apps/server/README.md)。
 
 ## 素材与发布
 

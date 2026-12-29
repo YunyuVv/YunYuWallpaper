@@ -26,11 +26,14 @@
 
 ## 云屿图库
 
+- 主窗口持有[图库地址配置](../../../apps/macos/wallpaper/Services/YunYuCatalogConfiguration.swift)。[设置分组](../../../apps/macos/wallpaper/Views/YunYuCatalogSettingsSection.swift)确认后写入 `yunYuCatalogBaseURL`。根地址规范化后用于服务源标识。切换时取消旧 URLSession，按新来源重建图库与收藏视图，已下载的素材按内容复用。
+- 正式图库的成品链接有效期为 600 秒。若带签名的请求返回 403，[下载服务](../../../apps/macos/wallpaper/Services/YunYuCatalogService.swift)按原作品 ID 重新请求详情。仅在用途、规格、摘要、大小和类型仍一致时重试一次，不持久化成品签名。
+
 - [画廊入口与图片组件](../../../apps/macos/wallpaper/Views/YunYuGalleryView.swift)由侧栏和「发现」的在线入口打开。[推荐页与网格](../../../apps/macos/wallpaper/Views/YunYuRecommendations.swift)共用图库静态图片组件。推荐主图按需查询当前作品的预览或静态视频封面，失败时回退到缩略图。切换精选只响应手动操作。缩略图按最长边 640 像素采样并复用现有缓存，详情图上限 1600 像素，解码后的大图不常驻内存。视频只取静态封面。
 - [连续预览](../../../apps/macos/wallpaper/Views/YunYuDetailView.swift)与[在线收藏页](../../../apps/macos/wallpaper/Views/LibraryView.swift)共用 [YunYuPreview](../../../apps/macos/wallpaper/Models/YunYuCatalog.swift) 的有序快照。弹窗保存索引、翻页方向与纯图模式，每张作品按标识创建独立子视图。切换时取消旧任务，重新核验详情、推荐规格和本地状态。传输中禁止切换。
 - 首先读取内存缩略图与磁盘海报。详情请求只缓存静态海报地址，联网核验成功才展示操作。预览完成并停留 500 毫秒后，沿上次切图方向最多预取一张 640 像素缩略图，复用 [ThumbnailCache](../../../apps/macos/wallpaper/Services/ThumbnailCache.swift) 的 32 MiB 总预算。预取请求禁用受限与高成本网络。切图、开始传输和关闭窗口会取消预取。预览不会自动下载分发成品。
 - [图库状态](../../../apps/macos/wallpaper/Services/YunYuCatalogStore.swift)由视图持有，在当前页面复用首页的分类和专题摘要。任务按请求序号取消，关键词等待 300 毫秒后提交，切换条件重新查第一页。分类目录、专题目录、当前作品列表分别保存游标。翻页按公开标识去重，失败保留已有作品并重试原操作。
-- [接口模型](../../../apps/macos/wallpaper/Models/YunYuCatalog.swift)只解码[公开接口](../../API接口/README.md)所需字段。[请求与下载服务](../../../apps/macos/wallpaper/Services/YunYuCatalogService.swift)使用独立 URLSession 和 actor 处理桌面首页、分类、专题、搜索排序、详情、下载与校验。默认调试地址和正式配置见[联调说明](../../../apps/macos/README.md)。
+- [接口模型](../../../apps/macos/wallpaper/Models/YunYuCatalog.swift)只解码[公开接口](../../API接口/README.md)所需字段。[请求与下载服务](../../../apps/macos/wallpaper/Services/YunYuCatalogService.swift)使用独立 URLSession 和 actor 处理桌面首页、分类、专题、搜索排序、详情、下载与校验。服务地址优先级和联调命令见[联调说明](../../../apps/macos/README.md)。
 - 只下载选中的 `image` 或 `video`。分块校验大小与 SHA-256 后，ImageIO 检查图片，AVFoundation 检查视频。正式文件保存在现有素材库的 `YunYu/<sha256>/` 子目录。主 actor 复用现有 ModelContext，先按大小筛选，再核对标准路径，不新增 SwiftData 字段。打开图片详情和切换版本时检查同一摘要目录内的记录和文件，缺失可重新下载，损坏时保留原文件并提示校验错误。
 - `YunYuDisplayTarget` 从主窗口取得目标屏幕和适配模式。详情读取屏幕逻辑尺寸乘以缩放系数的像素值，`recommendedVersion` 选择所有目标均无需放大的最小图片。适应模式按两轴缩放比例中较小者计算，其余模式按较大者计算。没有足够大的图片时选放大最少的一档。
 - [详情下载状态](../../../apps/macos/wallpaper/Services/YunYuTransfer.swift)区分单独保存与一键设置。视图任务按请求编号取消，过期回调不能应用桌面。URLSession 任务创建时监听已接收字节数，按清单大小计算整数进度。用 Swift Synchronization 的 `Mutex` 保护观察令牌与百分比，结束时移除监听。校验并保存完成后，只有一键设置会回调主窗口的 `apply`。
