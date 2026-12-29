@@ -41,7 +41,6 @@ final class LogCenter { // 日志中心
         }
     }
     private let keepDays = 7 // 默认保留天数
-    private let logFolderName = "Logs" // 日志文件夹名
     private let logFilePrefix = "wallpaper-" // 文件前缀
     private let logFileExtension = "log" // 文件后缀
 
@@ -77,9 +76,7 @@ final class LogCenter { // 日志中心
     }
 
     func logDirectoryURL() -> URL { // 日志目录
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        let folder = base.appendingPathComponent("wallpaper", isDirectory: true)
-            .appendingPathComponent(logFolderName, isDirectory: true)
+        let folder = AppDataPaths.current.logs
         if !FileManager.default.fileExists(atPath: folder.path) {
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         }

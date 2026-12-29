@@ -14,6 +14,6 @@ pnpm --filter @wallpaper/server preview:cloudflare
 
 ## 图库配置
 
-- `wrangler.jsonc` 的 D1 ID 是本地占位值。正式使用前配置实际的 `DB`、私有桶 `ORIGINALS` 和公开桶 `PUBLIC_MEDIA`，分别核对环境及 V1 迁移状态。服务不会自行建表。两桶必须独立。
-- 设置 `MEDIA_BASE_URL` 为公开桶 HTTPS 域名。使用 Worker secret 配置 `PUBLISH_TOKEN`，避免将令牌放进 Wrangler 配置。Worker 通过绑定读取对象，无需 S3 密钥。
+- `wrangler.jsonc` 的 D1 ID 是本地占位值。正式使用前配置实际的 `DB`、私有桶 `ORIGINALS` 和公开桶 `PUBLIC_MEDIA`，分别核对环境及 [0001 至 0004 的 D1 迁移状态](../../apps/server/db/README.md)。服务不会自行建表。两桶必须独立。
+- 设置 `MEDIA_BASE_URL` 为公开桶 HTTPS 域名。使用 Worker secret 配置 `PUBLISH_TOKEN`，避免将令牌放进 Wrangler 配置。启用网页后台时单独配置 Worker secret `ADMIN_PASSWORD`（至少 16 位随机密码）。Worker 通过绑定读写对象，无需 S3 密钥。生产使用 HTTPS，本地预览可用 `http://localhost` 加端口。
 - 本地开发和发布演练见[服务端说明](../../apps/server/README.md)。生产构建禁用本地文件读取接口。

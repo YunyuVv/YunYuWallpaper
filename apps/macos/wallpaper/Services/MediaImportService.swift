@@ -153,16 +153,9 @@ struct MediaImportService {
     }
 
     // appMediaDirectory：应用内部素材目录
-    private static func appMediaDirectory() throws -> URL { // 获取目录
+    static func appMediaDirectory() throws -> URL { // 获取目录
         let fileManager = FileManager.default // 文件管理器
-        let base = try fileManager.url( // 获取 Application Support
-            for: .applicationSupportDirectory, // 目录类型
-            in: .userDomainMask, // 用户域
-            appropriateFor: nil, // 无需参考
-            create: true // 自动创建
-        )
-        let folder = base.appendingPathComponent("wallpaper", isDirectory: true) // 应用子目录
-        let mediaFolder = folder.appendingPathComponent("MediaLibrary", isDirectory: true) // 媒体目录
+        let mediaFolder = AppDataPaths.current.media
         if !fileManager.fileExists(atPath: mediaFolder.path) { // 不存在就创建
             try fileManager.createDirectory(at: mediaFolder, withIntermediateDirectories: true) // 创建目录
         }

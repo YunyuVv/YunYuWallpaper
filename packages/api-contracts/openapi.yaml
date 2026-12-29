@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: YunYu Wallpaper API
-  version: 0.1.0
+  version: 0.2.0
 paths:
   /api/v1/health:
     get:
@@ -21,6 +21,90 @@ paths:
                     const: ok
               example:
                 status: ok
+  /api/v1/home:
+    get:
+      operationId: getHome
+      summary: 获取当前设备的首页精选、最新上架、分类和专题
+      parameters:
+        - $ref: '#/components/parameters/Target'
+      responses:
+        '200':
+          description: 仅返回摘要，空栏目返回空列表。各栏目通过对应列表接口继续翻页。
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [featured, latest, categories, collections]
+                properties:
+                  featured:
+                    type: array
+                    description: 可见的 featured 专题前六件，未配置时为空
+                    maxItems: 6
+                    items: { $ref: '#/components/schemas/Entry' }
+                  latest: { $ref: '#/components/schemas/WallpaperPage' }
+                  categories: { $ref: '#/components/schemas/CategoryPage' }
+                  collections: { $ref: '#/components/schemas/CollectionPage' }
+        '400': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/v1/categories:
+    get:
+      operationId: listCategories
+      summary: 按设备列出有公开作品的可见分类
+      parameters:
+        - $ref: '#/components/parameters/Target'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: 按分类排序值和 slug 升序，最新作品的缩略图用作封面
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CategoryPage' }
+        '400': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/v1/collections:
+    get:
+      operationId: listCollections
+      summary: 按设备列出有公开作品的可见专题
+      parameters:
+        - $ref: '#/components/parameters/Target'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: 按专题排序值和 slug 升序，首件作品的缩略图用作封面
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CollectionPage' }
+        '400': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/v1/collections/{id}:
+    get:
+      operationId: getCollection
+      summary: 获取专题和适用于当前设备的作品
+      parameters:
+        - $ref: '#/components/parameters/Target'
+        - in: path
+          name: id
+          required: true
+          schema: { $ref: '#/components/schemas/Slug' }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: 专题内排序值升序，相同则按发布时间、slug 倒序
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/WallpaperPage'
+                  - type: object
+                    required: [collection]
+                    properties:
+                      collection: { $ref: '#/components/schemas/Collection' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
   /api/v1/wallpapers:
     get:
       operationId: listWallpapers
@@ -31,25 +115,20 @@ paths:
           name: category
           schema: { $ref: '#/components/schemas/Slug' }
         - in: query
-          name: limit
-          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+          name: q
+          description: 去除首尾空白后按字面匹配标题、作品 slug、分类名或标签名
+          schema: { type: string, minLength: 1, maxLength: 80 }
         - in: query
-          name: cursor
-          description: 上页的 next_cursor，后续请求保持筛选条件相同
-          schema: { type: string }
+          name: sort
+          schema: { type: string, enum: [latest, oldest], default: latest }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
       responses:
         '200':
-          description: 发布时间和 ID 倒序
+          description: 按发布时间和 slug 排序，默认最新优先
           content:
             application/json:
-              schema:
-                type: object
-                required: [items, next_cursor]
-                properties:
-                  items:
-                    type: array
-                    items: { $ref: '#/components/schemas/Entry' }
-                  next_cursor: { type: [string, 'null'] }
+              schema: { $ref: '#/components/schemas/WallpaperPage' }
         '400': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
   /api/v1/wallpapers/{id}:
@@ -91,6 +170,7 @@ paths:
   /api/v1/admin/wallpapers:
     post:
       operationId: publishWallpaper
+      description: 静态图原件按完整 SHA-256 查重，跨作品重复或同一作品更换原件返回 409。替换原图请从管理后台操作。
       summary: 核对已上传的 R2 对象并按完整清单发布，重复提交替换该作品全部设备的登记
       security:
         - publishToken: []
@@ -153,6 +233,15 @@ components:
       type: http
       scheme: bearer
   parameters:
+    Limit:
+      in: query
+      name: limit
+      schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+    Cursor:
+      in: query
+      name: cursor
+      description: 对应列表上页的 next_cursor，继续请求时保持设备、筛选和排序不变
+      schema: { type: string }
     Target:
       in: query
       name: target
@@ -204,6 +293,46 @@ components:
             duration_ms: { type: [integer, 'null'], minimum: 1 }
             frame_rate: { type: [number, 'null'], exclusiveMinimum: 0 }
             video_codec: { type: [string, 'null'] }
+    Category:
+      type: object
+      required: [id, slug, name, count, cover_url]
+      properties:
+        id: { $ref: '#/components/schemas/Slug' }
+        slug: { $ref: '#/components/schemas/Slug' }
+        name: { type: string }
+        count: { type: integer, minimum: 1 }
+        cover_url: { type: string, format: uri }
+    Collection:
+      allOf:
+        - $ref: '#/components/schemas/Category'
+        - type: object
+          required: [description]
+          properties:
+            description: { type: [string, 'null'] }
+    CategoryPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Category' }
+        next_cursor: { type: [string, 'null'] }
+    CollectionPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Collection' }
+        next_cursor: { type: [string, 'null'] }
+    WallpaperPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Entry' }
+        next_cursor: { type: [string, 'null'] }
     Entry:
       type: object
       required: [id, slug, title, category, category_name, dominant_color, source_type, target, published_at_ms, has_image, has_video, thumbnail_url]

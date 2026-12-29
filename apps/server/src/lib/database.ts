@@ -11,6 +11,7 @@ type ObjectInfo = { size: number; mime?: string; sha256?: string };
 
 /** 图库只依赖查询、原子写入和对象核验三个操作。 */
 export interface CatalogStore {
+  readonly dialect: "sqlite" | "postgres";
   query<T>(statement: Statement): Promise<T[]>;
   batch(statements: Statement[]): Promise<void>;
   head(privateFile: boolean, key: string): Promise<ObjectInfo | null>;
@@ -28,6 +29,7 @@ function cloudflareStore(): CatalogStore {
   const env = bindings();
   const prepare = ([sql, ...params]: Statement) => env.DB.prepare(sql).bind(...params);
   return {
+    dialect: "sqlite",
     /** 返回查询行，绑定始终限于本次请求。 */
     async query<T>(statement: Statement) {
       return (await prepare(statement).all<T>()).results;
@@ -46,15 +48,17 @@ function cloudflareStore(): CatalogStore {
 
 let pool: ReturnType<typeof postgres> | undefined;
 
-/** Docker 下复用连接池，R2 只需授予服务端读取元数据的权限。 */
+/** Docker 下复用连接池，按需访问 R2。 */
 function postgresStore(url: string): CatalogStore {
   const db = pool ??= postgres(url, { max: 5, idle_timeout: 20, connect_timeout: 5 });
   /** 将固定查询模板的占位符转为 PostgreSQL 位置参数。 */
   function run(client: postgres.Sql | postgres.TransactionSql, [sql, ...params]: Statement) {
     let index = 0;
-    return client.unsafe(sql.replaceAll("?", () => "$" + ++index), params);
+    // 元数据中的双引号标识符可能包含问号，只转换标识符以外的参数。
+    return client.unsafe(sql.replace(/"(?:[^"]|"")*"|\?/g, token => token === "?" ? "$" + ++index : token), params);
   }
   return {
+    dialect: "postgres",
     /** PostgreSQL 的 BIGINT 在响应序列化时统一处理。 */
     async query<T>(statement: Statement) {
       return Array.from(await run(db, statement)) as T[];

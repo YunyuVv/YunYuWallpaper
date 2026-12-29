@@ -10,8 +10,8 @@ struct ContentView: View {
     @AppStorage("sidebarSelectionStyle") private var sidebarSelectionStyle = "custom" // 侧栏选中样式
     // SidebarSection：以浏览、来源和桌面操作分组，日志在监控与诊断中查看。
     enum SidebarSection: String, Identifiable {
-        case discover = "发现", favorites = "收藏", library = "我的壁纸", albums = "相册"
-        case bing = "Bing 每日壁纸", pexels = "Pexels"
+        case discover = "发现", favorites = "收藏", library = "我的壁纸"
+        case yunyu = "云屿图库", bing = "Bing 每日壁纸", pexels = "Pexels"
         case rules = "自动切换", seasonalDecoration = "季节装饰", settings = "设置"
 
         var id: String { rawValue }
@@ -20,7 +20,7 @@ struct ContentView: View {
             case .discover: "safari"
             case .favorites: "heart"
             case .library: "photo.on.rectangle.angled"
-            case .albums: "rectangle.stack"
+            case .yunyu: "cloud.sun"
             case .bing: "globe.asia.australia"
             case .pexels: "camera"
             case .rules: "arrow.triangle.2.circlepath"
@@ -36,8 +36,6 @@ struct ContentView: View {
     @State private var selectionIDs: Set<UUID> = [] // 选中素材的 ID 集合
     @State private var focusedItemID: UUID? // 当前详情素材
     @Query(sort: \Album.name, order: .forward) private var albums: [Album] // 相册列表
-    @State private var selectedAlbumID: UUID? // 选中相册 ID
-    private var selectedAlbum: Album? { albums.first { $0.id == selectedAlbumID } } // 当前相册
     @Query(sort: \Rule.priority, order: .reverse) private var rules: [Rule] // 规则列表
     @State private var selectedRuleID: UUID? // 选中规则 ID
     private var selectedRule: Rule? { rules.first { $0.id == selectedRuleID } } // 当前规则
@@ -50,11 +48,10 @@ struct ContentView: View {
     @State private var selectedFitMode: FitMode = .fill // 预览/设置适配模式
     @State private var selectedScreenID: String = "all" // 选择屏幕（all 表示全部）
     @State private var searchText = "" // 搜索文本
-    @State private var filterType: MediaType? = nil // 类型筛选
+    @State private var libraryCategory: LibraryCategory = .all // 我的壁纸分类与收藏类型筛选
     @State private var showFavoritesOnly = false // 仅收藏
     @State private var bingStore = BingWallpaperStore() // Bing 壁纸状态
     @State private var pexelsStore = PexelsWallpaperStore() // Pexels 壁纸状态
-    private let albumsColumnWidth: CGFloat = 320 // 相册内容列固定宽度（最小=默认=最大）
     @AppStorage("autoCheckUpdates") private var autoCheckUpdates = true // 自动检查更新
     @AppStorage("updateFeedURL") private var updateFeedURL = AppBrand.updateFeedURL // 更新 JSON 地址
     @AppStorage("lastUpdateCheck") private var lastUpdateCheck = 0.0 // 上次检查时间
@@ -84,7 +81,7 @@ struct ContentView: View {
             }
         }
         .onChange(of: sidebarSelection) { old, _ in
-            if old == .library || old == .favorites { filterType = nil }
+            if old == .library || old == .favorites { libraryCategory = .all }
             selectionIDs = []
             focusedItemID = nil
             searchText = ""
@@ -149,7 +146,7 @@ struct ContentView: View {
     }
 
     private var usesTwoColumnLayout: Bool {
-        sidebarSelection != .albums && sidebarSelection != .rules
+        sidebarSelection != .rules
     }
 
     private var sidebarList: some View {
@@ -176,8 +173,11 @@ struct ContentView: View {
 
     @ViewBuilder
     private var sidebarGroups: some View {
-        sidebarRows([.discover, .favorites, .library, .albums])
-        Section { sidebarRows([.bing, .pexels]) } header: { sidebarHeading("在线探索") }
+        sidebarRows([.discover, .favorites, .library])
+        Section {
+            if YunYuCatalogService.configured != nil { sidebarRows([.yunyu]) }
+            sidebarRows([.bing, .pexels])
+        } header: { sidebarHeading("在线探索") }
         Section { sidebarRows([.rules, .seasonalDecoration]) } header: { sidebarHeading("桌面") }
     }
 
@@ -237,7 +237,7 @@ struct ContentView: View {
 
     // browse：从发现分区进入完整列表时携带对应媒体类型。
     private func browse(_ section: SidebarSection, type: MediaType?) {
-        filterType = type
+        libraryCategory = LibraryCategory(type: type)
         sidebarSelection = section
     }
 
@@ -249,39 +249,33 @@ struct ContentView: View {
                          onBrowse: browse, onApply: apply, onPreview: { preview = $0 })
         case .library, .favorites:
             LibraryView(selectionIDs: $selectionIDs, focusedItemID: $focusedItemID, searchText: $searchText,
-                        filterType: $filterType, showFavoritesOnly: $showFavoritesOnly,
+                        category: $libraryCategory, showFavoritesOnly: $showFavoritesOnly,
                         favoritesPage: sidebarSelection == .favorites,
+                        yunYuTarget: YunYuDisplayTarget(screenID: selectedScreenID, fitMode: selectedFitMode),
                         onImport: { showingImporter = true }, onApply: apply, onShowDetail: { preview = $0 })
                 .id(sidebarSelection)
+        case .yunyu:
+            if let service = YunYuCatalogService.configured {
+                YunYuGalleryView(service: service, onApply: apply,
+                                 target: YunYuDisplayTarget(screenID: selectedScreenID, fitMode: selectedFitMode))
+            }
         case .bing:
             BingWallpapersView(store: bingStore) // Bing 壁纸
         case .pexels:
             PexelsWallpapersView(store: pexelsStore) // Pexels 壁纸
-        case .albums:
-            AlbumsView(selectedAlbumID: $selectedAlbumID) // 相册列表
-                .navigationSplitViewColumnWidth( // 固定相册内容列宽度
-                    min: albumsColumnWidth, // 最小宽度
-                    ideal: albumsColumnWidth, // 默认宽度
-                    max: albumsColumnWidth // 最大宽度
-                )
         case .rules:
             RulesView(selectedRuleID: $selectedRuleID) // 规则列表
         case .seasonalDecoration:
             SeasonalAtmosphereSettingsView() // 独立双栏季节装饰配置页
         case .settings:
-            SettingsView() // 设置放在中间列
+            SettingsView { browse(.library, type: nil) }
         }
     }
 
     @ViewBuilder
     private var detailColumn: some View {
-        if sidebarSelection == .albums {
-            if let album = selectedAlbum { AlbumDetailView(album: album).padding() }
-            else { ContentUnavailableView("请选择相册", systemImage: "rectangle.stack") }
-        } else if sidebarSelection == .rules {
-            if let rule = selectedRule { RuleDetailView(rule: rule, albums: albums).padding() }
-            else { ContentUnavailableView("请选择规则", systemImage: "clock.arrow.circlepath") }
-        }
+        if let rule = selectedRule { RuleDetailView(rule: rule, albums: albums).padding() }
+        else { ContentUnavailableView("请选择规则", systemImage: "clock.arrow.circlepath") }
     }
 
     private func handleImport(_ result: Result<[URL], Error>) async { // 处理导入
@@ -360,13 +354,7 @@ struct ContentView: View {
             let result = try await UpdateService.checkUpdates(from: url)
             lastUpdateCheck = Date().timeIntervalSince1970
             if case let .updateAvailable(release, isMandatory) = result {
-                let mandatoryText = isMandatory ? "（需要更新）" : ""
-                updateAlert = UpdateAlertItem(
-                    title: "发现新版本 \(release.version) \(mandatoryText)",
-                    message: release.notes.isEmpty ? "点击下载更新。" : release.notes,
-                    primaryButton: "下载更新",
-                    release: release
-                )
+                updateAlert = .available(release, isMandatory: isMandatory)
             }
         } catch {
             LogCenter.log("[更新] 自动检查失败：\(error.localizedDescription)", level: .warning)
@@ -407,12 +395,23 @@ struct ContentView: View {
     }
 }
 
-private struct UpdateAlertItem: Identifiable {
+/// 手动检查和启动检查共用更新提示，确保同版本补发时能看出构建号变化。
+struct UpdateAlertItem: Identifiable {
     let id = UUID()
     let title: String
     let message: String
     let primaryButton: String
     let release: UpdateService.UpdateRelease?
+
+    /// 只有对外版本号相同时才在标题中额外展示构建号。
+    static func available(_ release: UpdateService.UpdateRelease, isMandatory: Bool,
+                          currentVersion: String = UpdateService.currentVersionString()) -> Self {
+        let sameVersion = UpdateService.compareVersion(currentVersion, release.version) == .orderedSame
+        let title = sameVersion ? "\(release.version) 有新构建 \(release.build)" : "发现新版本 \(release.version)"
+        return Self(title: title + (isMandatory ? "（需要更新）" : ""),
+                    message: release.notes.isEmpty ? "点击下载更新。" : release.notes,
+                    primaryButton: "下载更新", release: release)
+    }
 }
 
 // MediaRow：素材列表行

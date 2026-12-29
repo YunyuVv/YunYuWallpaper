@@ -1,13 +1,41 @@
-# 技术架构
+# 技术架构与工程目录
 
-[macOS 客户端](macOS/README.md)使用 SwiftData 保存本地素材、相册和规则。[图库服务](服务端/README.md)使用独立数据库保存发布目录。两个库没有自动同步，客户端切换本地壁纸不依赖图库服务。
+仓库包含独立构建的 macOS 客户端、Next.js 图库服务和本地发布工具。macOS Debug 可按需访问自建图库的公开桌面接口，Release 尚未配置线上地址。SwiftData 保存本机素材、相册、规则及屏幕配置，服务端数据库保存发布目录与管理会话，两者没有自动同步。服务不可用时，本地壁纸仍可切换。
 
-| 环节 | 运行位置 | 数据与职责 |
+## 技术栈与运行边界
+
+| 工程 | 当前技术及用途 | 开发入口 |
 | --- | --- | --- |
-| 浏览与播放 | macOS | 本地文件、SwiftData、系统图片壁纸和逐屏视频播放 |
-| 内容生产 | 本地工作区 | [候选和成品](../../壁纸素材/README.md)独立存放，应用与服务镜像不打包整个素材目录 |
-| 检查与上传 | [发布命令](../../tools/publish/README.md) | 本地读取媒体元数据和摘要，分别上传私有母版和公开成品 |
-| 图库读写 | [Next.js](../../apps/server/README.md) | Workers 配 D1，Node 容器配 PostgreSQL，共用 [V1 SQL](../../apps/server/db/README.md) |
-| 文件分发 | R2 公开桶 | [API](../API接口/README.md)返回成品 URL，客户端按需直连下载 |
+| macOS | Swift 6、SwiftUI 与 AppKit 管理界面和桌面窗口，SwiftData 保存本地数据，AVFoundation 处理视频 | [源码地图](macOS/README.md) · [构建与专项检查](../../apps/macos/AGENTS.md) |
+| 管理后台 | Next.js App Router、React、TypeScript 和 CSS。浏览器用 Canvas 和 Mediabunny 处理媒体，服务端无需安装转码程序 | [后台与服务端源码地图](服务端/README.md) · [操作流程](../产品设计/管理后台/README.md) |
+| 图库 API | Next.js 路由共用校验和业务逻辑。Workers 使用 D1 和 R2 绑定，Node 容器使用 PostgreSQL 和 R2 S3 接口 | [本地启动与检查](../../apps/server/README.md) · [环境配置](../部署运维/README.md) |
+| 命令行发布 | Node.js 与本机 FFmpeg 生成图片，ffprobe 检查成品，支持一次登记多设备规格。工具直接上传文件，再调用服务端登记清单 | [发布说明](../../tools/publish/README.md) · [清单示例](../../tools/publish/example.json) |
 
-目录迁移、产品名与兼容标识见[跨端工程记录](../知识库/跨端/2026-12-28_多端工程目录迁移.md)。
+[根依赖清单](../../package.json)定义 pnpm 版本与服务端命令，[工作区配置](../../pnpm-workspace.yaml)覆盖 `apps/server`、`packages/*` 和 `tools/*`。实际安装版本见[锁文件](../../pnpm-lock.yaml)。macOS 使用独立 Xcode 工程。
+
+## 目录职责
+
+| 位置 | 内容与边界 |
+| --- | --- |
+| [apps/macos/](../../apps/macos/) | 原生工程、客户端源码、独立检查与构建脚本。平台行为遵循[子项目指南](../../apps/macos/AGENTS.md) |
+| [apps/server/](../../apps/server/) | 同一 Next.js 工程提供管理页面、管理接口、公开图库接口与发布接口，包含数据库迁移和测试 |
+| [apps/windows/](../../apps/windows/)、[apps/ios/](../../apps/ios/)、[apps/android/](../../apps/android/) | 仅预留平台说明，尚未初始化工程 |
+| [packages/api-contracts/](../../packages/api-contracts/openapi.yaml) | 多端使用的图库与 CLI 发布契约。网页私有接口另见 [API 说明](../API接口/README.md) |
+| [packages/apple-core/](../../packages/apple-core/)、[media-processing/](../../packages/media-processing/)、[storage/](../../packages/storage/) | media-processing 提供[静态图规格与采色](../../packages/media-processing/image.mjs)，其余预留。存储客户端和清单校验仍在服务端源码中 |
+| [tools/publish/](../../tools/publish/) | 发布命令与本机旧文件清理。[image/](../../tools/image/) 提供图片处理，[video/](../../tools/video/) 和 [generate/](../../tools/generate/) 仅预留入口 |
+| [assets/](../../assets/) 与 本地 `壁纸素材/` | 品牌设计源文件纳入 Git，壁纸候选图、成品和素材索引仅在本地保存。归档不会自动发布到图库，应用与服务仅打包自身需要的资源 |
+| [deploy/](../../deploy/) | [Docker](../../deploy/docker/README.md) 与 [Cloudflare](../../deploy/cloudflare/README.md) 运行指引。镜像和 Worker 构建入口在服务端工程 |
+| [.github/workflows/](../../.github/workflows/) 与 [version/](../../version/version.json) | macOS 安装包工作流与客户端更新清单，保留旧版本读取的路径 |
+| [docs/](../README.md) | 当前架构、产品行为、接口、运维、开发计划与验证记录，维护要求见[仓库规范](../../AGENTS.md) |
+
+## 关键数据流
+
+- **本地使用**　导入文件后，macOS 记录素材信息与访问授权。用户选择或规则触发后，图片交给系统桌面，视频由逐屏播放器管理。Bing 和 Pexels 有各自的在线请求入口。
+- **macOS 在线浏览**　进入「云屿图库」后优先读取桌面首页缓存，过期时异步刷新。在线收藏保存在本机 SwiftData 中，无需下载成品。用户可按需浏览精选、分类、专题及搜索结果，查看详情后由用户选择成品。图片按目标屏幕推荐规格，通过大小与 SHA-256 校验后导入本地素材库，可单独保存或直接设置。服务端下架不会删除本地副本。
+- **网页发布**　管理员在浏览器生成衍生文件，确认后通过会话鉴权逐个上传，服务端写入 R2、核对对象、提交草稿或发布记录。批量上传逐张查重和登记，批量整理按作品版本提交，单件失败不影响其他已保存作品。网页编辑保留已有的其他设备资源。
+- **命令行发布**　发布工具准备完整清单，直接写入双桶，使用发布令牌请求登记。相同作品再次发布会替换全部资源登记。
+- **公开读取**　调用方按设备请求首页、分类、专题、搜索列表和作品详情，服务端查询可见作品并返回公开资源 URL。文件由公开桶分发，私有母版不进入响应。下架会改变目录可见性，已发出的文件直链仍可能有效。
+
+## 接手时核对
+
+[开发计划](../开发计划/README.md)列出未完成工作。[服务端验证记录](../知识库/服务端/2026-12-28_图库发布与R2分发.md)区分模拟桶、临时 PostgreSQL 与远程环境。切换服务环境时，按[接口示例](../API接口/README.md)核对目标设备的列表、详情、实际文件与下架行为。工程改名和旧版兼容背景见[跨端工程记录](../知识库/跨端/2026-12-28_多端工程目录迁移.md)。

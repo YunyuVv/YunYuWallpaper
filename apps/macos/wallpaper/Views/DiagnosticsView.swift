@@ -31,7 +31,7 @@ struct DiagnosticsView: View {
                     HStack {
                         Text("当前版本")
                         Spacer()
-                        Text("\(UpdateService.currentVersionString()) (\(UpdateService.currentBuildNumber()))")
+                        Text("\(UpdateService.currentVersionString()) (\(UpdateService.currentBuildString()))")
                             .foregroundStyle(.secondary)
                     }
                     HStack {
@@ -167,19 +167,7 @@ struct DiagnosticsView: View {
     }
 
     private var swiftDataStoreURL: URL? {
-        if let configuration = modelContext.container.configurations.first {
-            return configuration.url // 以正在使用的配置为准，兼容旧沙盒数据库
-        }
-        guard let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
-            return nil
-        }
-        if let contents = try? FileManager.default.contentsOfDirectory(at: appSupport, includingPropertiesForKeys: nil) {
-            if let store = contents.first(where: { $0.pathExtension == "store" }) {
-                return store
-            }
-        }
-        let fallback = appSupport.appendingPathComponent("default.store")
-        return FileManager.default.fileExists(atPath: fallback.path) ? fallback : nil
+        modelContext.container.configurations.first?.url
     }
 
     private var sizeText: String? {

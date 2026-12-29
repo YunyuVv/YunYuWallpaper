@@ -11,6 +11,7 @@ xcrun swiftc -swift-version 6 -default-isolation MainActor -warnings-as-errors \
     "$PROJECT_ROOT/wallpaper/Models/DesktopAtmosphereModels.swift" \
     "$PROJECT_ROOT/wallpaper/Services/DesktopSeasonArtwork.swift" \
     "$PROJECT_ROOT/wallpaper/Services/DesktopWallpaperRenderer.swift" \
+    "$PROJECT_ROOT/wallpaper/Services/AppDataPaths.swift" \
     "$PROJECT_ROOT/wallpaper/Services/DesktopAtmosphereService.swift" \
     "$PROJECT_ROOT/wallpaper/Services/ScreenHelper.swift" \
     "$PROJECT_ROOT/Tests/DesktopAtmosphereChecks.swift" \

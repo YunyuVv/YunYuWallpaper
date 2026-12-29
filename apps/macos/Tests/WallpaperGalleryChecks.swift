@@ -16,10 +16,26 @@ struct WallpaperGalleryChecks {
         let root = URL(fileURLWithPath: CommandLine.arguments[1])
         let destination = URL(fileURLWithPath: CommandLine.arguments[2])
         try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
-        let schema = Schema([MediaItem.self, Album.self, Rule.self, ScreenProfile.self, History.self])
+        let schema = Schema([MediaItem.self, YunYuFavorite.self, Album.self, Rule.self, ScreenProfile.self, History.self])
         let container = try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let snapshots = GallerySnapshots(container: container, defaults: defaults, destination: destination)
+        try await StorageChecks.run(root: root) { service in
+            let section = StorageSettingsSection(manageMedia: {}, service: service).padding(24)
+            try await snapshots.save(section, name: "storage", width: 760, height: 410, dark: false)
+            try await snapshots.save(section, name: "storage-narrow", width: 360, height: 410, dark: true)
+        }
         try await snapshots.save(ContentView(), name: "welcome", width: 1180, height: 760, dark: false)
+        // 显式提供图库入口以显示来源栏，内存库没有在线作品，不会发送网络请求。
+        let catalog = YunYuCatalogService(base: URL(string: "http://localhost:16666")!,
+                                         cache: YunYuDiskCache(root: root.appending(path: "FavoritesCache")))
+        /// 对照空库、筛选无结果与有收藏时的来源栏位置。
+        func favoritesPage(search: String = "") -> LibraryView {
+            LibraryView(selectionIDs: .constant([]), focusedItemID: .constant(nil), searchText: .constant(search),
+                        category: .constant(.all), showFavoritesOnly: .constant(false), favoritesPage: true,
+                        yunYuService: catalog, onImport: {}, onApply: { _ in }, onShowDetail: { _ in })
+        }
+        try await snapshots.save(favoritesPage(), name: "favorites-empty", width: 1008, height: 695, dark: false)
+        try await snapshots.save(favoritesPage(), name: "favorites-empty-narrow", width: 420, height: 460, dark: true)
         var items: [MediaItem] = []
         for (index, title) in ["日暮群山", "潮汐", "沙海", "暮色", "风起", "黄昏", "余晖", "远洋"].enumerated() {
             let colors: [DiscoveryLandscape.Palette] = [.sunset, .ocean, .desert]
@@ -42,13 +58,12 @@ struct WallpaperGalleryChecks {
         precondition(items.filter { $0.matchesGallerySearch("湖泊") }.map(\.id) == [selected.id])
         precondition(selected.matchesGallerySearch("潮汐") && !selected.matchesGallerySearch("沙海"))
         let favorites = items.filter(\.isFavorite)
+        try await snapshots.save(favoritesPage(), name: "favorites-grid", width: 1008, height: 695, dark: false)
+        try await snapshots.save(favoritesPage(search: "无匹配作品"), name: "favorites-no-results", width: 420, height: 460, dark: true)
         precondition(GalleryPreview(item: items[0], in: favorites) == nil)
         let preview = GalleryPreview(item: selected, in: favorites)!
         precondition(preview.items.count == 4 && preview.index == 0)
-        let library = LibraryView(selectionIDs: .constant([selected.id]), focusedItemID: .constant(selected.id),
-                                  searchText: .constant(""), filterType: .constant(nil), showFavoritesOnly: .constant(false),
-                                  favoritesPage: false, onImport: {}, onApply: { _ in }, onShowDetail: { _ in })
-        try await snapshots.save(library, name: "library", width: 920, height: 580, dark: false)
+        try await checkLibrary(snapshots, items: items)
         let viewer = MediaDetailView(selection: preview, fitMode: .constant(.fill), selectedScreenID: .constant("all"),
                                      isSettingWallpaper: .constant(false), onApply: { _ in })
         try await snapshots.save(viewer, name: "viewer", width: 1040, height: 650, dark: true)
@@ -76,12 +91,75 @@ struct WallpaperGalleryChecks {
                             width: 1280, height: 800, duration: nil, sourceID: i, previewAspectRatio: nil)
         }
         try await snapshots.save(PexelsWallpapersView(store: pexels), name: "pexels", width: 620, height: 560, dark: false)
+        try YunYuCatalogChecks.offline()
+        try YunYuFavoriteChecks.persistence(root: root)
+        try await YunYuFavoriteChecks.disk(root: root)
+        if let address = ProcessInfo.processInfo.environment["YUNYU_CHECK_URL"] {
+            guard let base = YunYuCatalogService.endpoint(address),
+                  ["localhost", "127.0.0.1"].contains(base.host) else { throw YunYuError.invalidAddress }
+            try await YunYuFavoriteChecks.freshness(base: base, root: root)
+            let service = YunYuCatalogService(base: base, cache: YunYuDiskCache(root: root.appending(path: "CatalogCache")))
+            let first = try await YunYuCatalogChecks.check(service: service, directory: root, context: container.mainContext,
+                importFiles: ProcessInfo.processInfo.environment["YUNYU_CHECK_IMPORT"] == "1", snapshots: snapshots)
+            if let first { try await YunYuFavoriteChecks.gallery(work: first, service: service, snapshots: snapshots) }
+            try await YunYuCatalogChecks.discovery(service: service, snapshots: snapshots)
+            let gallery = YunYuGalleryView(service: service, onApply: { _ in })
+            try await snapshots.save(gallery, name: "yunyu", width: 1000, height: 680, dark: false, delay: 1600)
+            try await snapshots.save(gallery, name: "yunyu-narrow", width: 590, height: 580, dark: true, delay: 900)
+            if let first {
+                let works = try await service.list().items
+                let detail = YunYuDetailView(selection: YunYuPreview(first, in: works), service: service, onApply: { _ in })
+                try await snapshots.save(detail, name: "yunyu-stage", width: 1040, height: 585, dark: true)
+                if let next = works.dropFirst().first {
+                    let other = YunYuDetailView(selection: YunYuPreview(next, in: works), service: service, onApply: { _ in })
+                    try await snapshots.save(other, name: "yunyu-stage-next", width: 1040, height: 585, dark: true)
+                }
+                try await snapshots.save(detail, name: "yunyu-detail", width: 690, height: 590, dark: true, delay: 1100)
+                try await snapshots.save(detail, name: "yunyu-detail-small", width: 430, height: 415, dark: false)
+            }
+        }
+        if let folder = ProcessInfo.processInfo.environment["YUNYU_CHECK_IMAGES"] {
+            try await YunYuPreviewChecks.run(folder: folder, root: root, snapshots: snapshots)
+        }
         print("离屏画廊检查完成，预览目录 \(destination.path)")
+    }
+
+    /// 以纯图片素材库验证分类、空视频页及相册布局，规则只引用内存中的相册。
+    private static func checkLibrary(_ snapshots: GallerySnapshots, items: [MediaItem]) async throws {
+        /// 共用正式页面，按分类分别渲染。
+        func library(_ category: LibraryCategory, search: String = "") -> LibraryView {
+            let selectedID = category == .all ? items[1].id : nil
+            return LibraryView(selectionIDs: .constant(selectedID.map { [$0] } ?? []),
+                        focusedItemID: .constant(selectedID), searchText: .constant(search),
+                        category: .constant(category), showFavoritesOnly: .constant(false), favoritesPage: false,
+                        onImport: {}, onApply: { _ in }, onShowDetail: { _ in })
+        }
+        precondition(LibraryCategory(type: nil) == .all)
+        precondition(LibraryCategory(type: .video) == .video && LibraryCategory.video.mediaType == .video)
+        precondition(LibraryCategory(type: .image) == .image && LibraryCategory.image.mediaType == .image)
+        try await snapshots.save(library(.all), name: "library", width: 920, height: 580, dark: false)
+        try await snapshots.save(library(.image), name: "library-images", width: 420, height: 460, dark: true)
+        try await snapshots.save(library(.image, search: "无匹配作品"), name: "library-no-results", width: 420, height: 460, dark: true)
+        try await snapshots.save(library(.video), name: "library-videos-empty", width: 420, height: 460, dark: true)
+        try await snapshots.save(library(.albums), name: "albums-empty", width: 920, height: 580, dark: false)
+        let context = snapshots.container.mainContext
+        let album = Album(name: "日落时分", items: Array(items.prefix(5)))
+        let rule = Rule(album: album)
+        context.insert(album)
+        context.insert(rule)
+        context.insert(Album(name: "远洋", items: [items.last!]))
+        context.insert(Album(name: "周末"))
+        try context.save()
+        try await snapshots.save(library(.albums), name: "albums", width: 920, height: 580, dark: false)
+        let detail = AlbumDetailView(album: album, onBack: {}, onImport: {})
+        try await snapshots.save(detail, name: "album-detail", width: 920, height: 540, dark: false)
+        try await snapshots.save(detail, name: "album-detail-narrow", width: 420, height: 460, dark: true)
+        precondition(rule.album?.id == album.id && album.items.count == 5)
     }
 }
 
 // GallerySnapshots：离屏窗口按指定尺寸渲染，预览不写入应用目录。
-private struct GallerySnapshots {
+struct GallerySnapshots {
     let container: ModelContainer
     let defaults: UserDefaults
     let destination: URL

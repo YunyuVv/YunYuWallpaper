@@ -3,6 +3,7 @@ import SwiftUI // SwiftUI 界面
 
 // SettingsView：全局设置
 struct SettingsView: View {
+    let manageMedia: () -> Void
     @AppStorage("autoLaunchEnabled") private var autoLaunchEnabled = false // 开机自启
     @AppStorage("menuBarEnabled") private var menuBarEnabled = false // 菜单栏
     @AppStorage("dockIconHidden") private var dockIconHidden = false // Dock 图标隐藏
@@ -32,6 +33,7 @@ struct SettingsView: View {
                     systemSection
                     appearanceSection
                     performanceSection
+                    StorageSettingsSection(manageMedia: manageMedia)
                     updateSection
                     aboutSection
                 }
@@ -73,7 +75,7 @@ struct SettingsView: View {
             }
             Button("取消", role: .cancel) { } // 取消
         } message: {
-            Text("将清空本地缩略图缓存。") // 提示
+            Text("将清空内存中的缩略图缓存。") // 提示
         }
         .alert(item: $updateAlert) { alert in
             if let release = alert.release {
@@ -158,7 +160,7 @@ struct SettingsView: View {
                 SettingsDivider()
                 settingsToggle("低电量或遮挡时暂停视频", isOn: $pauseVideoWhenLowPower)
                 SettingsDivider()
-                SettingsRow(title: "缩略图缓存") {
+                SettingsRow(title: "缩略图缓存（内存）") {
                     Text(cacheSizeText).foregroundStyle(.secondary)
                     Button("清理") { showingClearCacheConfirm = true }.controlSize(.small)
                 }
@@ -318,13 +320,7 @@ struct SettingsView: View {
                     )
                 }
             case .updateAvailable(let release, let isMandatory):
-                let mandatoryText = isMandatory ? "（需要更新）" : ""
-                updateAlert = UpdateAlertItem(
-                    title: "发现新版本 \(release.version) \(mandatoryText)",
-                    message: release.notes.isEmpty ? "点击下载更新。" : release.notes,
-                    primaryButton: "下载更新",
-                    release: release
-                )
+                updateAlert = .available(release, isMandatory: isMandatory)
             }
         } catch {
             updateAlert = UpdateAlertItem(
@@ -411,14 +407,6 @@ struct ThemeModeSelector: View {
         .labelsHidden()
         .pickerStyle(.segmented)
     }
-}
-
-private struct UpdateAlertItem: Identifiable {
-    let id = UUID()
-    let title: String
-    let message: String
-    let primaryButton: String
-    let release: UpdateService.UpdateRelease?
 }
 
 extension SettingsView {

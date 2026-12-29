@@ -15,13 +15,13 @@ xcrun swiftc \
     "$PROJECT_ROOT/wallpaper/Models/WindowScarfLayout.swift" \
     "$PROJECT_ROOT/wallpaper/Models/WindowDecorationSeason.swift" \
     "$PROJECT_ROOT/wallpaper/Models/DesktopAtmosphereModels.swift" \
+    "$PROJECT_ROOT/wallpaper/Services/AppDataPaths.swift" \
     "$PROJECT_ROOT/wallpaper/Services/DesktopAtmosphereService.swift" \
     "$PROJECT_ROOT/wallpaper/Services/DesktopWallpaperRenderer.swift" \
     "$PROJECT_ROOT/wallpaper/Services/DesktopSeasonArtwork.swift" \
     "$PROJECT_ROOT/wallpaper/Services/ScreenHelper.swift" \
     "$PROJECT_ROOT/wallpaper/Services/FocusedWindowTracker.swift" \
     "$PROJECT_ROOT/wallpaper/Services/WindowDragFollower.swift" \
-    "$PROJECT_ROOT/wallpaper/Services/LegacyAppData.swift" \
     "$PROJECT_ROOT/wallpaper/Services/SeasonalAtmosphereService.swift" \
     "$PROJECT_ROOT/wallpaper/Views/WindowScarfView.swift" \
     "$PROJECT_ROOT/wallpaper/Views/WindowDecorationArtwork.swift" \

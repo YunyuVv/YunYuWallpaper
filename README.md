@@ -8,12 +8,12 @@
 
 | 目录 | 用途 | 当前状态 |
 | --- | --- | --- |
-| [apps/macos](apps/macos/README.md) | SwiftUI 壁纸客户端、独立测试和检查脚本 | 现有工程，使用 [Xcode 打开](apps/macos/wallpaper.xcodeproj) |
-| [apps/server](apps/server/README.md) | Next.js 服务 | 健康检查、图库分页、壁纸详情和发布接口 |
+| [apps/macos](apps/macos/README.md) | SwiftUI 壁纸客户端、独立测试和检查脚本 | Debug 可连接[本机图库](apps/macos/README.md)，使用 [Xcode 打开](apps/macos/wallpaper.xcodeproj) |
+| [apps/server](apps/server/README.md) | Next.js 服务 | [管理后台](docs/产品设计/管理后台/README.md)、图库和发布接口 |
 | [Windows](apps/windows/) · [iOS](apps/ios/) · [Android](apps/android/) | 各平台原生客户端 | 预留目录，尚未初始化平台工程 |
 | [packages/api-contracts](packages/api-contracts/openapi.yaml) | 多端接口定义 | OpenAPI 图库与发布契约 |
-| [apple-core](packages/apple-core/) · [media-processing](packages/media-processing/) · [storage](packages/storage/) | Apple 公共逻辑、媒体处理与存储 | 模块边界说明 |
-| [tools](tools/) | [图片](tools/image/) · [视频](tools/video/) · [生图](tools/generate/) · [发布](tools/publish/) | 已有单件作品检查与 R2 发布命令 |
+| [apple-core](packages/apple-core/) · [media-processing](packages/media-processing/) · [storage](packages/storage/) | Apple 公共逻辑、媒体处理与存储 | 共享静态图规格与主色采样，其他模块预留 |
+| [tools](tools/) | [图片](tools/image/) · [视频](tools/video/) · [生图](tools/generate/) · [发布](tools/publish/) | 静态图多尺寸生成、作品检查、R2 发布和本地旧文件清理 |
 | [deploy](deploy/) | [Docker](deploy/docker/) · [Cloudflare Workers](deploy/cloudflare/) | 构建配置与本地验证方法 |
 
 ### macOS
@@ -22,7 +22,7 @@
 open apps/macos/wallpaper.xcodeproj
 ```
 
-在 Xcode 选择 `wallpaper` scheme 和 My Mac，构建产物为 `YunYuWallpaper.app`。命令行构建及各项检查见 [macOS 开发指南](apps/macos/AGENTS.md)，其中命令从 `apps/macos/` 执行。
+在 Xcode 选择 `wallpaper` scheme 和 My Mac，构建产物为 `YunYuWallpaper.app`。Bundle ID 为 `com.biliww.yunyuwallpaper`，旧测试版数据不自动迁入，详见[安装与更新](docs/部署运维/macOS安装与更新.md)。命令行构建及各项检查见 [macOS 开发指南](apps/macos/AGENTS.md)，其中命令从 `apps/macos/` 执行。
 
 ### Next.js
 
@@ -33,10 +33,10 @@ pnpm install --frozen-lockfile --ignore-scripts
 pnpm dev:server
 ```
 
-以上命令可启动[健康检查](http://localhost:3000/api/v1/health)。首次使用图库需另行初始化本地 D1，发布还需配置令牌，详见[服务端说明](apps/server/README.md)。
+开发服务固定监听本机 16666 端口，可访问[管理后台](http://localhost:16666/admin)和[健康检查](http://localhost:16666/api/v1/health)。首次使用图库需另行初始化本地 D1，网页管理需设置管理员密码，命令行发布另配令牌，详见[服务端说明](apps/server/README.md)。
 
 ## 素材与发布
 
-- [壁纸素材](壁纸素材/README.md) 保存候选与成品，[assets](assets/) 保存品牌设计资源。应用专用资源留在各自工程内。
+- 本地 `壁纸素材/` 保存候选、成品与索引，按[归档规范](docs/知识库/壁纸生产/壁纸生产流程与模型选择.md)管理，不纳入 Git，[assets](assets/) 保存品牌设计资源。应用专用资源留在各自工程内。
 - 新版客户端默认读取本仓库的 [version/version.json](version/version.json)。已保存的更新源保持不变。历史版本的下载链接仍指向原仓库的实际 Release。
 - [GitHub Actions](.github/workflows/) 中的 DMG 工作流只在各自发布分支收到相关代码、工程或工作流变更时自动触发，支持手动运行。

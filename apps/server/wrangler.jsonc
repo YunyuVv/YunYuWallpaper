@@ -2,6 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "wallpaper-server",
   "main": ".open-next/worker.js",
+  "dev": { "ip": "127.0.0.1", "port": 16666 },
   "compatibility_date": "2026-12-17",
   "compatibility_flags": [
     "nodejs_compat",

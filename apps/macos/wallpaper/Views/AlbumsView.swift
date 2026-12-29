@@ -6,52 +6,65 @@ struct AlbumsView: View {
     @Environment(\.modelContext) private var modelContext // 数据上下文
     @Query(sort: \Album.name, order: .forward) private var albums: [Album] // 相册列表
 
-    @Binding var selectedAlbumID: UUID? // 选中相册 ID
+    let onImport: () -> Void
+    @State private var selectedAlbumID: UUID?
+    @State private var showingCreate = false
+    @State private var newAlbumName = ""
 
-    @State private var showingCreate = false // 是否显示创建弹窗
-    @State private var newAlbumName = "" // 新相册名称
+    var body: some View {
+        Group {
+            if let album = albums.first(where: { $0.id == selectedAlbumID }) {
+                AlbumDetailView(album: album, onBack: { selectedAlbumID = nil }, onImport: onImport)
+                    .id(album.id)
+            } else {
+                overview
+                    .toolbar {
+                        Button("新建相册", systemImage: "plus", action: beginCreation)
+                            .help("新建相册")
+                    }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .alert("新建相册", isPresented: $showingCreate) {
+            TextField("相册名称", text: $newAlbumName)
+            Button("创建", action: createAlbum)
+                .disabled(newAlbumName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            Button("取消", role: .cancel) { }
+        }
+    }
 
-    // 定义网格列布局
-    private let columns = [
-        GridItem(.adaptive(minimum: 160, maximum: 220), spacing: 20)
-    ]
-
-    var body: some View { // 主体
-        ScrollView {
-            LazyVGrid(columns: columns, spacing: 20) {
-                ForEach(albums) { album in
-                    AlbumCard(album: album, isSelected: selectedAlbumID == album.id)
-                        .onTapGesture {
-                            selectedAlbumID = album.id
+    /// 相册与壁纸共用内容区，打开相册时原地进入详情。
+    @ViewBuilder
+    private var overview: some View {
+        if albums.isEmpty {
+            ContentUnavailableView {
+                Label("还没有相册", systemImage: "rectangle.stack")
+            } actions: {
+                Button("新建相册", action: beginCreation)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 210), spacing: 16)], spacing: 20) {
+                    ForEach(albums) { album in
+                        Button { selectedAlbumID = album.id } label: {
+                            AlbumCard(album: album)
                         }
+                        .buttonStyle(.plain)
                         .contextMenu {
-                            Button("删除相册", role: .destructive) {
-                                modelContext.delete(album)
-                            }
+                            Button("删除相册", role: .destructive) { modelContext.delete(album) }
                         }
+                    }
                 }
-            }
-            .padding(.vertical, 12)
-        }
-        .contentMargins(.horizontal, 16, for: .scrollContent) // 与侧栏保持间距
-        .background(Color.clear)
-        .toolbar { // 工具栏
-            Button { // 新建相册
-                newAlbumName = "" // 清空名称
-                showingCreate = true // 打开弹窗
-            } label: {
-                Label("新建相册", systemImage: "plus") // 文案
+                .padding(20)
             }
         }
-        .alert("新建相册", isPresented: $showingCreate) { // 弹窗
-            TextField("相册名称", text: $newAlbumName) // 输入框
-            Button("创建") { // 创建按钮
-                createAlbum() // 创建
-            }
-            Button("取消", role: .cancel) { } // 取消
-        } message: {
-            Text("请输入相册名称") // 提示
-        }
+    }
+
+    /// 工具栏和空状态共用创建入口，取消后不沿用上次输入。
+    private func beginCreation() {
+        newAlbumName = ""
+        showingCreate = true
     }
 
     private func createAlbum() { // 创建相册
@@ -63,62 +76,30 @@ struct AlbumsView: View {
     }
 }
 
-// AlbumCard: 玻璃拟态相册卡片
-struct AlbumCard: View {
+/// 相册封面复用画廊的异步静态缩略图，避免在主线程读取原图。
+private struct AlbumCard: View {
     let album: Album
-    let isSelected: Bool
 
     var body: some View {
-        ZStack(alignment: .bottomLeading) {
+        VStack(spacing: 8) {
             Rectangle()
                 .fill(.quaternary)
-
-            if let firstItem = album.items.first {
-                if firstItem.type == .image, let image = MediaAccessService.loadImageResult(for: firstItem).image {
-                    Image(nsImage: image)
-                        .resizable()
-                        .scaledToFill()
-                } else {
-                    Image(systemName: firstItem.type == .video ? "film" : "photo")
-                        .font(.largeTitle)
-                        .foregroundStyle(.secondary)
+                .aspectRatio(16 / 10, contentMode: .fit)
+                .overlay {
+                    if let item = album.items.first {
+                        MediaThumbnailView(item: item)
+                    } else {
+                        Image(systemName: "rectangle.stack").font(.title).foregroundStyle(.secondary)
+                    }
                 }
-            } else {
-                Image(systemName: "photo.on.rectangle")
-                    .font(.largeTitle)
-                    .foregroundStyle(.secondary)
-            }
-
-            LinearGradient(
-                colors: [.black.opacity(0.0), .black.opacity(0.45)],
-                startPoint: .center,
-                endPoint: .bottom
-            )
-
-            HStack(alignment: .center, spacing: 8) {
-                Text(album.name)
-                    .font(.headline)
-                    .lineLimit(1)
-                    .foregroundStyle(.white)
+                .clipShape(.rect(cornerRadius: 10))
+            HStack {
+                Text(album.name).font(.headline).lineLimit(1)
                 Spacer()
-                Text("\(album.items.count)")
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.9))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(.black.opacity(0.35), in: Capsule())
-            }
-            .padding(12)
-        }
-        .frame(height: 140)
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay {
-            if isSelected {
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(Color.accentColor, lineWidth: 2)
+                Text("\(album.items.count) 项").foregroundStyle(.secondary).fixedSize()
             }
         }
-        .shadow(color: .black.opacity(0.12), radius: 6, x: 0, y: 3)
+        .contentShape(.rect)
     }
 }
 
@@ -128,15 +109,14 @@ struct AlbumDetailView: View {
     @Query(sort: \MediaItem.createdAt, order: .reverse) private var allItems: [MediaItem] // 所有素材
 
     let album: Album // 当前相册
+    let onBack: () -> Void
+    let onImport: () -> Void
 
     @State private var showingAddSheet = false // 是否显示添加素材
     @State private var selectedItemIDs = Set<UUID>() // 选择的素材 ID
     @State private var viewMode: ViewMode = .grid // 视图模式
 
-    // 复用网格配置（宽度自适应）
-    private let gridMinWidth: CGFloat = 200 // 相册卡片最小宽度
-    private let gridSpacing: CGFloat = 16 // 卡片间距
-    private let gridSidePadding: CGFloat = 24 // 左右内边距
+    private let columns = [GridItem(.adaptive(minimum: 200), spacing: 16)]
 
     private enum ViewMode: String { // 视图模式
         case grid // 网格
@@ -148,28 +128,31 @@ struct AlbumDetailView: View {
             headerBar // 顶部栏
             contentSection // 内容区
         }
-        .padding(.horizontal, 12) // 水平内边距
-        .padding(.top, 6) // 顶部间距更紧凑
+        .toolbar {
+            Picker("视图", selection: $viewMode) {
+                Label("网格", systemImage: "square.grid.2x2").tag(ViewMode.grid)
+                Label("列表", systemImage: "list.bullet").tag(ViewMode.list)
+            }
+            .pickerStyle(.segmented).labelStyle(.iconOnly)
+            Button(addTitle, systemImage: "plus", action: beginAdding)
+                .help(addTitle)
+        }
         .sheet(isPresented: $showingAddSheet) { // 添加素材弹窗
             NavigationStack { // 导航
-                GeometryReader { proxy in
-                    let columns = gridColumns(for: proxy.size.width)
-                    ScrollView {
-                        LazyVGrid(columns: columns, spacing: 16) {
-                            ForEach(allItems) { item in
-                                MediaCard(item: item, isSelected: selectedItemIDs.contains(item.id))
-                                    .onTapGesture {
-                                        if selectedItemIDs.contains(item.id) {
-                                            selectedItemIDs.remove(item.id)
-                                        } else {
-                                            selectedItemIDs.insert(item.id)
-                                        }
+                ScrollView {
+                    LazyVGrid(columns: columns, spacing: 16) {
+                        ForEach(allItems) { item in
+                            MediaCard(item: item, isSelected: selectedItemIDs.contains(item.id))
+                                .onTapGesture {
+                                    if selectedItemIDs.contains(item.id) {
+                                        selectedItemIDs.remove(item.id)
+                                    } else {
+                                        selectedItemIDs.insert(item.id)
                                     }
-                            }
+                                }
                         }
-                        .padding()
                     }
-                    .frame(width: proxy.size.width, height: proxy.size.height)
+                    .padding()
                 }
                 .navigationTitle("选择素材") // 标题
                 .toolbar { // 工具栏
@@ -198,57 +181,54 @@ struct AlbumDetailView: View {
         }
     }
 
-    private var headerBar: some View { // 顶部栏
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(album.name)
-                    .font(.title2)
-                Text("共 \(album.items.count) 项")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            Picker("视图", selection: $viewMode) {
-                Text("网格").tag(ViewMode.grid)
-                Text("列表").tag(ViewMode.list)
-            }
-            .pickerStyle(.segmented)
-            .padding(4)
-            .glassControl(cornerRadius: 10)
-            Button {
-                selectedItemIDs = []
-                showingAddSheet = true
-            } label: {
-                Label("添加素材", systemImage: "plus")
-            }
-            .glassActionButtonStyle()
+    /// 还没有本地素材时先打开导入器，避免进入空的素材选择器。
+    private var addTitle: String { allItems.isEmpty ? "导入素材" : "添加素材" }
+
+    /// 本地导入与添加到相册分开执行，避免自动改变相册关联。
+    private func beginAdding() {
+        guard !allItems.isEmpty else { onImport(); return }
+        selectedItemIDs.removeAll()
+        showingAddSheet = true
+    }
+
+    /// 详情在分类栏下方显示返回入口，保留原来的画廊宽度。
+    private var headerBar: some View {
+        HStack(spacing: 10) {
+            Button("相册", systemImage: "chevron.left", action: onBack)
+                .buttonStyle(.link)
+                .help("返回相册列表")
+            Text(album.name).font(.headline).lineLimit(1)
+            Text("\(album.items.count) 项").foregroundStyle(.secondary).fixedSize()
         }
+        .padding(.horizontal, 20)
+        .padding(.top, 12)
     }
 
     @ViewBuilder
     private var contentSection: some View { // 内容区
         if album.items.isEmpty {
-            ContentUnavailableView("相册为空", systemImage: "rectangle.stack")
+            ContentUnavailableView {
+                Label("相册为空", systemImage: "rectangle.stack")
+            } actions: {
+                Button(addTitle, action: beginAdding)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             switch viewMode {
             case .grid:
-                GeometryReader { proxy in
-                    let columns = gridColumns(for: proxy.size.width) // 根据宽度计算列数
-                    ScrollView {
-                        LazyVGrid(columns: columns, spacing: gridSpacing) { // 网格列表
-                            ForEach(album.items) { item in
-                                MediaCard(item: item, isSelected: false)
-                                    .contextMenu {
-                                        Button("移出相册", role: .destructive) {
-                                            removeFromAlbum(item)
-                                        }
+                ScrollView {
+                    LazyVGrid(columns: columns, spacing: 16) { // 网格列表
+                        ForEach(album.items) { item in
+                            MediaCard(item: item, isSelected: false)
+                                .contextMenu {
+                                    Button("移出相册", role: .destructive) {
+                                        removeFromAlbum(item)
                                     }
-                            }
+                                }
                         }
-                        .padding(.vertical, 8)
-                        .padding(.horizontal, gridSidePadding) // 左右留白
                     }
-                    .frame(width: proxy.size.width, height: proxy.size.height)
+                    .padding(.vertical, 8)
+                    .padding(.horizontal, 20) // 左右留白
                 }
             case .list:
                 List {
@@ -300,11 +280,4 @@ struct AlbumDetailView: View {
         }
         try? modelContext.save()
     }
-
-    private func gridColumns(for width: CGFloat) -> [GridItem] { // 自适应列
-        let usableWidth = max(width - gridSidePadding * 2, gridMinWidth) // 可用宽度
-        let count = min(max(Int(usableWidth / gridMinWidth), 2), 2) // 最多 2 列
-        return Array(repeating: GridItem(.flexible(), spacing: gridSpacing), count: count) // 返回列
-    }
-
 }

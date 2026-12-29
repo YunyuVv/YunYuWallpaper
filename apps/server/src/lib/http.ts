@@ -34,7 +34,7 @@ export async function respond(action: () => Promise<unknown>) {
   try {
     return Response.json(await action(), { headers });
   } catch (error) {
-    if (error instanceof ApiError) return Response.json({ error: error.message }, { headers, status: error.status });
+    if (error instanceof ApiError) return Response.json({ error: error.message, code: error.code }, { headers, status: error.status });
     if (error instanceof ZodError) {
       return Response.json({ error: "参数无效", field: error.issues[0].path.join(".") }, { headers, status: 400 });
     }

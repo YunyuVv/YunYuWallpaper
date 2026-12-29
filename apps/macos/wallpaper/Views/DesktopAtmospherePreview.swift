@@ -40,8 +40,7 @@ actor DesktopAtmospherePreviewRenderer {
 
     // init：预览缓存与正式壁纸缓存分开，避免影响正在显示的图片。
     init() {
-        let name = Bundle.main.bundleIdentifier ?? "wallpaper"
-        directory = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent(name + "/SeasonalPreview", isDirectory: true)
+        directory = AppDataPaths.current.preview
         renderer = DesktopWallpaperRenderer(directory: directory)
     }
 

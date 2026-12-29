@@ -1,15 +1,19 @@
 # 云屿壁纸文档
 
-macOS 客户端已有本地壁纸和在线素材浏览功能。Next.js 图库服务可独立发布、查询作品，macOS 的「发现」目前仍从本地素材库取图。Windows、iOS、Android 处于规划阶段。
+macOS 客户端已有本地壁纸和在线素材浏览功能。Next.js 图库服务提供网页后台、发布与查询接口。macOS 的「发现」仍从本地素材库取图，Debug 版已有独立的[云屿图库入口](../apps/macos/README.md)。Windows、iOS、Android 处于规划阶段。
+
+## 接手开发
+
+先读[通用开发规范](../AGENTS.md)和[技术栈、目录与系统关系](技术架构/README.md)，按模块进入 [macOS 源码地图](技术架构/macOS/README.md)或[服务端源码地图](技术架构/服务端/README.md)。结合[开发计划](开发计划/README.md)和[知识库](知识库/README.md)确认已验证的范围，再核对当前分支、工作区与源码。
 
 ## 按任务查找
 
 | 想做什么 | 从这里开始 |
 | --- | --- |
 | 了解各端功能和交互 | [产品设计](产品设计/README.md) · [macOS 浏览与设置壁纸](产品设计/macOS/README.md) |
-| 查找代码或定位数据流 | [技术架构](技术架构/README.md) · [macOS 源码地图](技术架构/macOS/README.md) · [图库读写流程](技术架构/服务端/README.md) |
-| 接入列表、详情或发布接口 | [API 接口](API接口/README.md) · [OpenAPI 契约](../packages/api-contracts/openapi.yaml) |
-| 制作和发布壁纸 | [生产流程与选型](知识库/壁纸生产/壁纸生产流程与模型选择.md) · [素材索引](../壁纸素材/README.md) · [发布工具](../tools/publish/README.md) |
+| 查找代码或定位数据流 | [技术架构](技术架构/README.md) · [macOS 源码地图](技术架构/macOS/README.md) · [后台与图库读写流程](技术架构/服务端/README.md) |
+| 接入列表、详情或发布接口 | [API 接口](API接口/README.md) · [OpenAPI 契约](../packages/api-contracts/openapi.yaml) · [本机在线文档](http://localhost:16666/admin/api-docs) |
+| 制作和发布壁纸 | [管理后台](产品设计/管理后台/README.md) · [生产流程与选型](知识库/壁纸生产/壁纸生产流程与模型选择.md) · [发布工具](../tools/publish/README.md) |
 | 安装应用或配置服务 | [macOS 安装与更新](部署运维/macOS安装与更新.md) · [部署运维](部署运维/README.md) |
 | 排查故障或查验证记录 | [知识库](知识库/README.md) |
 | 查阅计划和早期方案 | [开发计划](开发计划/README.md) · [历史归档](历史归档/README.md) |

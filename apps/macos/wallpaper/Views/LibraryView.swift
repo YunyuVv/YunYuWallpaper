@@ -2,6 +2,29 @@ import AppKit // NSEvent
 import SwiftUI // SwiftUI 界面
 import SwiftData // SwiftData 数据
 
+/// 发现页的跳转和画廊的分段控件共用同一分类，避免切换后仍按旧类型过滤。
+enum LibraryCategory: String, CaseIterable {
+    case all = "全部壁纸", image = "图片", video = "视频", albums = "相册"
+
+    /// 从发现页进入时，按对应分区选中媒体分类。
+    init(type: MediaType?) {
+        switch type {
+        case .image: self = .image
+        case .video: self = .video
+        case nil: self = .all
+        }
+    }
+
+    /// 相册有独立内容区，只有图片和视频需要按媒体类型筛选。
+    var mediaType: MediaType? {
+        switch self {
+        case .image: .image
+        case .video: .video
+        case .all, .albums: nil
+        }
+    }
+}
+
 // LibraryView：素材库列表与筛选
 struct LibraryView: View {
     @Environment(\.modelContext) private var modelContext // 数据上下文
@@ -10,10 +33,31 @@ struct LibraryView: View {
     @Binding var selectionIDs: Set<UUID> // 选中素材 ID 集合
     @Binding var focusedItemID: UUID? // 当前详情素材
     @Binding var searchText: String // 搜索文本
-    @Binding var filterType: MediaType? // 类型筛选
+    @Binding var category: LibraryCategory
+    private var filterType: MediaType? { category.mediaType }
     @Binding var showFavoritesOnly: Bool // 仅收藏
 
     let favoritesPage: Bool
+    var yunYuTarget = YunYuDisplayTarget()
+    var yunYuService = YunYuCatalogService.configured
+    @Query(sort: \YunYuFavorite.addedAt, order: .reverse) private var onlineFavorites: [YunYuFavorite]
+    @State private var onlineSelection: YunYuPreview?
+    @State private var scope = FavoriteScope.all
+
+    /// 来源只控制收藏页的显示，不改变素材库的选择和搜索规则。
+    private enum FavoriteScope: String, CaseIterable {
+        case all = "全部", local = "本地", online = "在线"
+    }
+
+    /// 只展示当前图库保存的作品，避免调试环境和正式环境互相访问。
+    private var onlineWorks: [YunYuWork] {
+        guard favoritesPage, scope != .local, let yunYuService else { return [] }
+        return onlineFavorites.compactMap { favorite in
+            guard favorite.source == yunYuService.source, favorite.matches(searchText, type: filterType) else { return nil }
+            return favorite.work
+        }
+    }
+
     let onImport: () -> Void // 导入回调
     let onApply: (MediaItem) -> Void // 设置壁纸回调
     let onShowDetail: (GalleryPreview) -> Void // 打开详情页回调
@@ -33,16 +77,53 @@ struct LibraryView: View {
     private let cardMinWidth: CGFloat = 245
 
     var body: some View { // 主体
-        Group {
-            if filteredItems.isEmpty {
+        VStack(alignment: .leading, spacing: 0) {
+            // 分段栏固定在顶部，空状态仅在余下空间居中。
+            Group {
+                if !favoritesPage {
+                    Picker("壁纸分类", selection: $category) {
+                        ForEach(LibraryCategory.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    }
+                } else if yunYuService != nil {
+                    Picker("收藏来源", selection: $scope) {
+                        ForEach(FavoriteScope.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    }
+                }
+            }
+            .labelsHidden().pickerStyle(.segmented).fixedSize()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 4)
+
+            if !favoritesPage && category == .albums {
+                AlbumsView(onImport: onImport)
+            } else {
+                mediaContent
+            }
+        }
+        .navigationTitle(favoritesPage ? "收藏" : "我的壁纸")
+        .background(Color(nsColor: .windowBackgroundColor))
+        .onChange(of: category) { selectionIDs.removeAll(); focusedItemID = nil }
+        .onChange(of: scope) { selectionIDs.removeAll(); focusedItemID = nil }
+    }
+
+    /// 搜索、批量操作和空格预览只作用于当前可见的媒体列表。
+    private var mediaContent: some View {
+        VStack(spacing: 0) {
+            if filteredItems.isEmpty && onlineWorks.isEmpty {
                 emptyContent
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if viewMode == .grid { // 网格模式
                 gridContent // 网格内容
             } else { // 列表模式
                 listContent // 列表内容
             }
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .environment(\.yunYuFavoriteKeys, favoritesPage ? Set(onlineFavorites.map(\.key)) : [])
+        .sheet(item: $onlineSelection) { preview in
+            if let yunYuService {
+                YunYuDetailView(selection: preview, service: yunYuService, onApply: onApply, target: yunYuTarget)
+            }
+        }
         .onAppear { // 进入时刷新当前壁纸
             refreshActiveWallpaper() // 更新状态
         }
@@ -50,7 +131,6 @@ struct LibraryView: View {
             refreshActiveWallpaper() // 更新状态
         }
         .onChange(of: searchText) { selectionIDs.removeAll() }
-        .onChange(of: filterType) { selectionIDs.removeAll() }
         .onChange(of: showFavoritesOnly) { selectionIDs.removeAll() }
         .onChange(of: selectionIDs) { _, newValue in // 同步详情选择
             if newValue.isEmpty {
@@ -63,13 +143,12 @@ struct LibraryView: View {
                 focusedItemID = newValue.first
             }
         }
-        .navigationTitle(favoritesPage ? "收藏" : "我的壁纸")
         .onKeyPress(.space) {
             guard let item = filteredItems.first(where: { $0.id == focusedItemID }) else { return .ignored }
             openPreview(item)
             return .handled
         }
-        .searchable(text: $searchText, prompt: "搜索文件名/标签") // 搜索框
+        .searchable(text: $searchText, prompt: favoritesPage ? "搜索收藏" : "搜索文件名/标签") // 搜索框
         .toolbar { // 工具栏
             Button { // 导入按钮
                 onImport() // 触发导入
@@ -109,30 +188,21 @@ struct LibraryView: View {
                 }
             }
 
-            Menu { // 筛选菜单
-                Button { // 所有类型
-                    filterType = nil // 清空筛选
+            if favoritesPage {
+                Menu {
+                    Picker("类型", selection: $category) {
+                        Text("全部类型").tag(LibraryCategory.all)
+                        Text("图片").tag(LibraryCategory.image)
+                        Text("视频").tag(LibraryCategory.video)
+                    }
+                    .pickerStyle(.inline)
                 } label: {
-                    filterMenuLabel("全部类型", selected: filterType == nil) // 文案
+                    Label("筛选", systemImage: "line.3.horizontal.decrease.circle")
                 }
-                Button { // 仅图片
-                    filterType = .image // 过滤图片
-                } label: {
-                    filterMenuLabel("图片", selected: filterType == .image) // 文案
-                }
-                Button { // 仅视频
-                    filterType = .video // 过滤视频
-                } label: {
-                    filterMenuLabel("视频", selected: filterType == .video) // 文案
-                }
-                if !favoritesPage {
-                    Divider()
-                    Button { // 仅收藏
-                        showFavoritesOnly.toggle()
-                    } label: { filterMenuLabel("收藏", selected: showFavoritesOnly) }
-                }
-            } label: {
-                Label("筛选", systemImage: "line.3.horizontal.decrease.circle") // 图标
+            } else {
+                Toggle("仅显示收藏", systemImage: "heart", isOn: $showFavoritesOnly)
+                    .toggleStyle(.button)
+                    .help("仅显示收藏")
             }
         }
         .alert("设置标签", isPresented: $showingTagEditor) { // 标签弹窗
@@ -160,6 +230,11 @@ struct LibraryView: View {
             let columns = gridColumns(for: geometry.size.width) // 计算列数
             ScrollView {
                 LazyVGrid(columns: columns, spacing: 16) {
+                    if let yunYuService {
+                        ForEach(onlineWorks) { work in
+                            YunYuWorkTile(work: work, service: yunYuService, galleryStyle: true) { onlineSelection = YunYuPreview($0, in: onlineWorks) }
+                        }
+                    }
                     ForEach(filteredItems) { item in
                         MediaCardButton( // 素材卡片按钮
                             item: item, // 素材
@@ -187,6 +262,12 @@ struct LibraryView: View {
 
     private var listContent: some View { // 列表内容
         List(selection: $selectionIDs) {
+            if let yunYuService {
+                ForEach(onlineWorks) { work in
+                    YunYuFavoriteRow(work: work, service: yunYuService) { onlineSelection = YunYuPreview($0, in: onlineWorks) }
+                        .selectionDisabled()
+                }
+            }
             ForEach(filteredItems) { item in
                 MediaRow( // 列表行
                     item: item, // 素材
@@ -203,7 +284,8 @@ struct LibraryView: View {
     }
 
     private var filteredItems: [MediaItem] { // 过滤结果
-        items.filter { item in // 过滤逻辑
+        if favoritesPage && scope == .online { return [] }
+        return items.filter { item in // 过滤逻辑
             if let filterType { // 类型过滤
                 if item.type != filterType { return false } // 不匹配
             }
@@ -220,18 +302,6 @@ struct LibraryView: View {
         focusedItemID = item.id
         selectionIDs = [item.id]
         onShowDetail(selection)
-    }
-
-    private func filterMenuLabel(_ title: String, selected: Bool) -> some View {
-        HStack {
-            Text(title)
-            Spacer(minLength: 8)
-            if selected {
-                Image(systemName: "checkmark")
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .frame(minWidth: 120)
     }
 
     private func deleteItems(offsets: IndexSet) { // 删除
@@ -297,13 +367,29 @@ struct LibraryView: View {
 
     // emptyContent：没有素材时提供导入入口，筛选无结果时可直接清除条件。
     private var emptyContent: some View {
-        ContentUnavailableView {
-            Label(favoritesPage && !items.contains(where: \.isFavorite) ? "还没有收藏" : (items.isEmpty ? "还没有壁纸" : "没有匹配的壁纸"), systemImage: favoritesPage ? "heart" : "photo.on.rectangle")
+        let emptyCategory = !favoritesPage && searchText.isEmpty && !showFavoritesOnly
+        return ContentUnavailableView {
+            if favoritesPage && searchText.isEmpty && filterType == nil {
+                Label(scope == .online ? "还没有在线收藏" : (scope == .local ? "还没有本地收藏" : "还没有收藏"),
+                      systemImage: "heart")
+            } else if emptyCategory {
+                switch category {
+                case .image: Label("还没有图片壁纸", systemImage: "photo")
+                case .video: Label("还没有视频壁纸", systemImage: "film")
+                case .all, .albums: Label("还没有壁纸", systemImage: "photo.on.rectangle")
+                }
+            } else {
+                Label("没有匹配的壁纸", systemImage: "photo.on.rectangle")
+            }
         } actions: {
-            if items.isEmpty {
+            if emptyCategory {
                 Button("导入素材", action: onImport)
             } else if !searchText.isEmpty || filterType != nil || showFavoritesOnly {
-                Button("清除筛选") { searchText = ""; filterType = nil; showFavoritesOnly = false }
+                Button("清除筛选") {
+                    searchText = ""
+                    showFavoritesOnly = false
+                    if favoritesPage { category = .all }
+                }
             }
         }
     }

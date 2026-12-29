@@ -5,11 +5,12 @@ services:
       context: ../..
       dockerfile: apps/server/Dockerfile
     ports:
-      - "127.0.0.1:${WALLPAPER_PORT:-3000}:3000"
+      - "127.0.0.1:${WALLPAPER_PORT:-16666}:3000"
     environment:
       - DATABASE_URL
       - MEDIA_BASE_URL
       - PUBLISH_TOKEN
+      - ADMIN_PASSWORD
       - R2_ACCOUNT_ID
       - R2_ACCESS_KEY_ID
       - R2_SECRET_ACCESS_KEY

@@ -15,7 +15,7 @@ macOS 原生 SwiftUI 壁纸应用，支持图片与视频、多屏、素材库�
 - 开发前按第 4 节查阅相关文档并核对源码。遵循用户当前明确要求，保留未涉及的功能边界。
 - 涉及 SwiftUI 时参考 [SwiftUI Skill](../../.agents/skills/swiftui-expert-skill/SKILL.md)。复杂视图拆成具名子视图，按需暴露操作或 Binding。
 - 新增可观察服务优先用 `@Observable`，明确 actor 隔离。系统回调更新 UI 时回到 `MainActor`，不靠 `@unchecked Sendable` 或取消隔离绕过诊断。
-- SwiftData 沿用共享容器。禁止跨 actor 或线程传递 `ModelContext` 和模型实例，传标识符或 `Sendable` 值。后台按需用独立上下文或 `ModelActor`。
+- 数据路径由 [AppDataPaths](wallpaper/Services/AppDataPaths.swift) 统一生成。SwiftData 沿用应用专属目录下的共享容器。禁止跨 actor 或线程传递 `ModelContext` 和模型实例，传标识符或 `Sendable` 值。后台按需用独立上下文或 `ModelActor`。
 - AVFoundation 异步加载元数据。服务、监听和异步任务须能停止并清理，防止重复启动及过期回调。关键操作、权限失败和错误记中文日志，高频路径不逐帧打印。
 - 壁纸切换兼顾多屏、图片与视频切换及播放器释放。季节装饰保持静态，保留原图，旧请求不得覆盖外部换图。
 - 保留主场景标识、应用级重开入口和原窗口代理行为。通过明确注册的主窗口操作，不从 `NSApp.windows` 任取窗口。
@@ -37,9 +37,11 @@ xcodebuild -project wallpaper.xcodeproj -scheme wallpaper -configuration Debug \
 | 季节切换、窗口定位与跟随 | `bash scripts/check-seasonal-atmosphere.sh`，绘图预览追加 `--preview /tmp/wallpaper-four-season-previews` |
 | 桌面合成、缓存和多屏恢复 | `bash scripts/check-desktop-atmosphere.sh --preview /tmp/wallpaper-desktop-previews` |
 | 缩略图、视频封面和取消 | `bash scripts/check-media-thumbnails.sh --preview /tmp/wallpaper-library-style-previews` |
-| 发现、画廊、在线布局和详情 | 先执行上述 Debug 构建，再运行 `bash scripts/check-wallpaper-gallery.sh` |
+| 设置中的存储统计与清理 | 先执行上述 Debug 构建，再运行 `bash scripts/check-wallpaper-gallery.sh`，检查 `storage` 和 `storage-narrow` 快照 |
+| 发现、画廊、在线布局和详情 | 先执行上述 Debug 构建，再运行 `bash scripts/check-wallpaper-gallery.sh`，云屿接口和导入另见[本机图库联调](README.md) |
 | 视频壁纸、多屏暂停与资源释放 | `bash scripts/check-video-wallpaper.sh --preview /tmp/wallpaper-video-check-previews` |
 | Bing 入口与图片回退 | `bash scripts/check-bing-wallpapers.sh`，默认离线 |
+| 应用版本与更新提示 | 先执行上述 Debug 构建，再运行 `bash scripts/check-updates.sh`，离线对照应用包与仓库清单 |
 | 主窗口启动、关闭与重开 | `bash scripts/check-main-window.sh` |
 
 - 界面改动按需检查宽窄窗口、明暗模式和交互。真实拖动、全屏和辅助功能事件用季节脚本的 `--live`，仅在已解锁且检查程序已有权限时操作测试窗口。

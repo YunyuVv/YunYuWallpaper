@@ -1,0 +1,15 @@
+.docs { max-width: 880px; margin: auto; padding: 32px clamp(12px, 4vw, 48px) 64px; color: #17243c; font: 15px/1.75 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; overflow-wrap: anywhere }
+.docs nav { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px }
+.docs a { color: #305fdf; text-underline-offset: 4px }
+.docs h1 { margin: 42px 0 4px; font-size: 34px }
+.docs h2 { font-size: 21px; margin: 32px 0 12px }
+.docs p, .docs ol { color: #536078; margin: 8px 0 14px }
+.docs ol { padding-left: 22px }
+.routes { border: 1px solid #e4e9f1; border-radius: 14px }
+.routes article { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 16px 20px }
+.routes article + article { border-top: 1px solid #e4e9f1 }
+.routes strong { color: #305fdf; background: #eef4ff; font-size: 12px; border-radius: 6px; text-align: center; width: 60px; padding: 3px }
+.routes a { margin-left: auto; font-size: 14px }
+.routes p { margin: 0; width: 100% }
+.docs pre, .docs code { font: 14px/1.65 ui-monospace, monospace }
+.docs pre { white-space: pre-wrap; background: #f4f6fa; border-radius: 10px; padding: 18px }

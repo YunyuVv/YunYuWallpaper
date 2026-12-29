@@ -12,7 +12,7 @@ cat > "$CHECK_APP/Contents/Info.plist" <<'PLIST'
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>CFBundleExecutable</key><string>MainWindowLaunchChecks</string>
-<key>CFBundleIdentifier</key><string>com.biliww.wallpaper.window-checks</string>
+<key>CFBundleIdentifier</key><string>com.biliww.yunyuwallpaper.window-checks</string>
 <key>CFBundleName</key><string>MainWindowLaunchChecks</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSMinimumSystemVersion</key><string>26.2</string>

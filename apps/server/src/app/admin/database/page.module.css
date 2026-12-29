@@ -1,0 +1,48 @@
+.browser { --edge:clamp(20px,3.4vw,76px) }
+.browser :is(header,footer,h2),.heading,.heading span,.title,.pager { display:flex; align-items:center; gap:10px }
+.browser header { background:white; border-bottom:1px solid var(--line); padding:15px var(--edge); justify-content:space-between }
+.browser header a:first-child { color:var(--ink); text-decoration:none }
+.browser main { padding:26px var(--edge) 32px }
+.heading { margin-bottom:20px }
+.heading h1 { margin:0 }
+.heading span { font-size:13px; color:var(--muted); gap:5px }
+.heading button { margin-left:auto }
+.layout { display:grid; grid-template-columns:240px minmax(0,1fr); gap:20px; align-items:start }
+.layout :is(aside,section) { background:white; border:1px solid var(--line); border-radius:12px; overflow:hidden }
+.layout aside { max-height:calc(100dvh - 195px); overflow:auto; padding:10px }
+.layout h2 { font-size:15px; margin:0; overflow-wrap:anywhere }
+.layout aside h2 { margin:8px 12px 15px }
+.layout aside small { margin-left:auto }
+.layout aside button { width:100%; justify-content:flex-start; padding:10px 12px; gap:9px; text-align:left; font-size:13px; white-space:normal; overflow-wrap:anywhere }
+.layout aside button[aria-current] { background:var(--soft); color:var(--blue); font-weight:600 }
+.selector { display:none }
+.title,.browser footer { justify-content:space-between; padding:14px 19px; font-size:13px }
+.title small,.pager { white-space:nowrap }
+.scroll { overflow:auto; max-height:max(220px,calc(100dvh - 312px)); border-block:1px solid var(--line) }
+.scroll:focus-visible { outline-offset:-3px }
+.scroll table { width:max-content; min-width:100%; border-spacing:0; font:13px/1.55 ui-monospace,Menlo,monospace; text-align:left }
+.scroll :is(th,td) { min-width:94px; max-width:320px; padding:12px 16px; vertical-align:top; border-right:1px solid var(--line); white-space:pre-wrap; overflow-wrap:anywhere }
+.scroll th { font-weight:500; color:var(--muted); background:#f3f7f8 }
+.scroll th:first-child { min-width:50px; position:sticky; left:0; text-align:center }
+.scroll thead th { position:sticky; top:0; z-index:1; border-bottom:1px solid var(--line); color:var(--ink); font-weight:600 }
+.scroll thead th:first-child { z-index:2 }
+.scroll tbody tr + tr > * { border-top:1px solid var(--line) }
+.scroll tr > :last-child { border-right:none }
+.scroll tbody tr:hover > * { background:#edf6fa }
+.scroll td small { font-style:italic; color:var(--muted) }
+.empty { color:var(--muted); text-align:center; padding:68px 10px }
+.browser footer { flex-wrap:wrap }
+.browser footer select { padding:4px 8px; min-height:32px }
+.pager { margin-left:auto }
+.pager button { min-height:32px; width:32px }
+@media (max-width:850px) {
+  .browser { --edge:14px }
+  .browser main { padding-block:16px }
+  .heading { margin-bottom:12px }
+  .layout { grid-template-columns:minmax(0,1fr); gap:12px }
+  .layout aside { display:none }
+  .selector { display:block; width:100% }
+  .title,.browser footer { padding:12px; gap:6px }
+  .scroll :is(th,td) { max-width:245px; padding:10px 12px }
+  .pager { gap:6px }
+}

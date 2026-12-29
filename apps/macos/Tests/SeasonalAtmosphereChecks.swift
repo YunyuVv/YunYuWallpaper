@@ -45,7 +45,7 @@ final class TestWindowTracker: FocusedWindowTracking {
     func stop() { stopCount += 1 }
 }
 
-// SeasonalAtmosphereChecks：验证四季静态装饰的季节、定位、开关、权限、资源及旧数据兼容。
+// SeasonalAtmosphereChecks：验证四季静态装饰的季节、定位、开关、权限和资源。
 @main
 struct SeasonalAtmosphereChecks {
     // main：测试只使用独立偏好域和临时目录，退出时清理测试窗口和偏好。
@@ -61,7 +61,6 @@ struct SeasonalAtmosphereChecks {
             service.stop()
             defaults.removePersistentDomain(forName: domain)
         }
-        try checkLegacyData()
         checkSeasons(defaults: defaults)
         checkLayout(screens: screens)
         checkDragSampling()
@@ -188,39 +187,6 @@ struct SeasonalAtmosphereChecks {
             }
         }
         precondition(visiblePixels > 150, "外侧\(season.title)仍应可见")
-    }
-
-    // checkLegacyData：验证旧偏好补充不覆盖新值，并且旧数据库保持原路径。
-    private static func checkLegacyData() throws {
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("window-scarf-data-\(UUID().uuidString)", isDirectory: true)
-        let domain = "wallpaper.scarf.migration.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: domain)!
-        defer {
-            defaults.removePersistentDomain(forName: domain)
-            try? FileManager.default.removeItem(at: home)
-        }
-        let dataRoot = home.appendingPathComponent("Library/Containers/\(domain)/Data", isDirectory: true)
-        let prefs = dataRoot.appendingPathComponent("Library/Preferences/\(domain).plist")
-        try FileManager.default.createDirectory(at: prefs.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let values: [String: Any] = ["themeMode": "dark", SeasonalAtmospherePreferences.enabledKey: true]
-        try PropertyListSerialization.data(fromPropertyList: values, format: .xml, options: 0).write(to: prefs)
-        defaults.set("light", forKey: "themeMode")
-        LegacyAppData.restorePreferences(defaults: defaults, bundleID: domain, home: home)
-        precondition(defaults.string(forKey: "themeMode") == "light")
-        precondition(defaults.bool(forKey: SeasonalAtmospherePreferences.enabledKey))
-        let current = home.appendingPathComponent("Library/Application Support/default.store")
-        let legacy = dataRoot.appendingPathComponent("Library/Application Support/default.store")
-        try FileManager.default.createDirectory(at: legacy.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data("test-store".utf8).write(to: legacy)
-        let selected = try LegacyAppData.storeURL(defaultURL: current, bundleID: domain, home: home)
-        precondition(selected == legacy && FileManager.default.fileExists(atPath: legacy.path))
-        try FileManager.default.createDirectory(at: current.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data("current-store".utf8).write(to: current)
-        let selectedCurrent = try LegacyAppData.storeURL(defaultURL: current, bundleID: domain, home: home)
-        precondition(selectedCurrent == current)
-        let newStore = home.appendingPathComponent("Library/Application Support/new.store")
-        let selectedNew = try LegacyAppData.storeURL(defaultURL: newStore, bundleID: domain, home: home)
-        precondition(selectedNew == newStore)
     }
 
     // checkLifecycle：模拟焦点切换、移动、权限撤回、锁屏和关闭，验证始终只有一个静态窗口。

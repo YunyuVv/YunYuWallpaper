@@ -64,11 +64,9 @@ final class SystemDesktopWallpaperAccess: DesktopWallpaperAccess {
 @Observable
 final class DesktopAtmosphereService: DesktopAtmosphereUpdating {
     static let shared: DesktopAtmosphereService = {
-        let manager = FileManager.default
-        let name = Bundle.main.bundleIdentifier ?? "wallpaper"
-        let cache = manager.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent(name + "/SeasonalDesktop", isDirectory: true)
-        let state = manager.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(name + "/seasonal-desktop-state.json")
-        return DesktopAtmosphereService(access: SystemDesktopWallpaperAccess(), renderer: DesktopWallpaperRenderer(directory: cache), stateURL: state)
+        let paths = AppDataPaths.current
+        return DesktopAtmosphereService(access: SystemDesktopWallpaperAccess(),
+            renderer: DesktopWallpaperRenderer(directory: paths.desktop), stateURL: paths.desktopState)
     }()
 
     private(set) var isUpdating = false

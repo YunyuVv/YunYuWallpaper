@@ -60,25 +60,35 @@ enum UpdateService {
             LogCenter.log("[更新] 解析更新 JSON 失败：\(error.localizedDescription)", level: .error)
             throw error
         }
-        LogCenter.log("[更新] 解析更新 JSON 成功：latest=\(payload.latest.version)(\(payload.latest.build))")
-
-        let currentBuild = currentBuildNumber()
         let currentVersion = currentVersionString()
+        let currentBuild = currentBuildString()
+        LogCenter.log("[更新] 当前 \(currentVersion)(\(currentBuild))，最新 \(payload.latest.version)(\(payload.latest.build))")
+        let result = evaluate(payload, currentVersion: currentVersion, currentBuild: currentBuild)
+        switch result {
+        case .upToDate:
+            LogCenter.log("[更新] 已是最新版本")
+        case .updateAvailable(_, let mandatory):
+            LogCenter.log("[更新] 有可用更新，低于最低版本：\(mandatory)")
+        }
+        return result
+    }
 
-        let isMandatory = payload.minimum.map { $0.build > currentBuild } ?? false
-        if payload.latest.build > currentBuild {
-            LogCenter.log("[更新] 检测到新版本（build 更高）：\(payload.latest.version)(\(payload.latest.build))")
-            return .updateAvailable(release: payload.latest, isMandatory: isMandatory)
+    /// 先比较发布版本。同版本仅在构建号可比较时允许补发，旧包的点分构建号不能当成 0。
+    static func evaluate(_ payload: UpdatePayload, currentVersion: String, currentBuild: String) -> CheckResult {
+        /// 最新版本和最低版本采用同一顺序，避免旧版本的高构建号触发降级或强制更新。
+        func isOlder(than version: String, build: Int) -> Bool {
+            switch compareVersion(currentVersion, version) {
+            case .orderedAscending: return true
+            case .orderedDescending: return false
+            case .orderedSame:
+                guard let local = Int(currentBuild), local > 0 else { return false }
+                return local < build
+            }
         }
 
-        if payload.latest.build == currentBuild,
-           compareVersion(currentVersion, payload.latest.version) == .orderedAscending {
-            LogCenter.log("[更新] 检测到新版本（version 更高）：\(payload.latest.version)(\(payload.latest.build))")
-            return .updateAvailable(release: payload.latest, isMandatory: isMandatory)
-        }
-
-        LogCenter.log("[更新] 已是最新版本")
-        return .upToDate
+        guard isOlder(than: payload.latest.version, build: payload.latest.build) else { return .upToDate }
+        let mandatory = payload.minimum.map { isOlder(than: $0.version, build: $0.build) } ?? false
+        return .updateAvailable(release: payload.latest, isMandatory: mandatory)
     }
 
     static func openDownload(_ url: URL) {
@@ -138,12 +148,12 @@ enum UpdateService {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0"
     }
 
-    static func currentBuildNumber() -> Int {
-        let raw = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "0"
-        return Int(raw) ?? 0
+    /// 保留原始构建号供诊断及更新比较使用，区分旧格式和真实的数字构建号。
+    static func currentBuildString() -> String {
+        Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "未知"
     }
 
-    private static func compareVersion(_ lhs: String, _ rhs: String) -> ComparisonResult {
+    static func compareVersion(_ lhs: String, _ rhs: String) -> ComparisonResult {
         let left = lhs.split(separator: ".").map { Int($0) ?? 0 }
         let right = rhs.split(separator: ".").map { Int($0) ?? 0 }
         let maxCount = max(left.count, right.count)

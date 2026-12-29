@@ -53,7 +53,7 @@ export async function prepare(filename) {
   }
   const item = manifest.parse({ ...work, original: await inspect(source, true), assets: specs });
   return { item, uploads: [
-    { path: source, key: originalKey(item.slug), privateFile: true, meta: item.original },
+    { path: source, key: originalKey(item.slug, item.original), privateFile: true, meta: item.original },
     ...item.assets.map((meta, i) => ({ path: files[i], key: assetKey(item.slug, meta), privateFile: false, meta })),
   ] };
 }
@@ -71,7 +71,7 @@ async function localUpload(uploads) {
       const bucket = privateFile ? proxy.env.ORIGINALS : proxy.env.PUBLIC_MEDIA;
       const existing = await bucket.head(key);
       if (existing) {
-        if (existing.customMetadata?.sha256 !== meta.sha256) throw new Error("已有母版与当前文件不符");
+        if (existing.customMetadata?.sha256 !== meta.sha256) throw new Error("已有对象与当前文件不符");
         continue;
       }
       const blob = await openAsBlob(path);
@@ -92,7 +92,7 @@ async function remoteUpload(uploads) {
   for (const { path, key, privateFile, meta } of uploads) {
     const head = await client.request(privateFile, key, { method: "HEAD" });
     if (head.ok) {
-      if (head.headers.get("x-amz-meta-sha256") !== meta.sha256) throw new Error("已有母版与当前文件不符");
+      if (head.headers.get("x-amz-meta-sha256") !== meta.sha256) throw new Error("已有对象与当前文件不符");
       continue;
     }
     if (head.status !== 404) throw new Error(`R2 检查失败 ${head.status}`);
@@ -116,7 +116,7 @@ async function main() {
   const token = process.env.PUBLISH_TOKEN;
   if (!token || token.length < 32) throw new Error("需要至少 32 个字符的 PUBLISH_TOKEN");
   const local = mode === "--local";
-  const url = new URL("/api/v1/admin/wallpapers", process.env.PUBLISH_SERVER || "http://127.0.0.1:3000");
+  const url = new URL("/api/v1/admin/wallpapers", process.env.PUBLISH_SERVER || "http://127.0.0.1:16666");
   if (local ? !["localhost", "127.0.0.1"].includes(url.hostname) : url.protocol !== "https:") {
     throw new Error("本地发布只能访问回环地址，远程发布需要 HTTPS");
   }

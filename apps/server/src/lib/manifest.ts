@@ -9,12 +9,12 @@ export const mediaTypes = {
 } as const;
 
 const positive = z.int().positive();
-const file = z.strictObject({
+export const file = z.strictObject({
   mime_type: z.enum(Object.values(mediaTypes)),
   size_bytes: positive,
   sha256: z.string().regex(/^[0-9a-f]{64}$/),
 });
-const asset = file.extend({
+export const asset = file.extend({
   target,
   role: z.enum(["thumbnail", "preview", "image", "video", "video_preview", "video_cover"]),
   variant: slug,
@@ -54,13 +54,28 @@ export const manifest = z.strictObject({
 /** 已通过发布约束的完整作品。 */
 export type Manifest = z.infer<typeof manifest>;
 
-/** 私有桶中每件作品只保留一份母版，禁止以发布资源替换原始文件。 */
-export function originalKey(id: string) {
-  return `originals/${id}`;
+/** 用受支持的 MIME 类型确定扩展名，避免上传者提供路径。 */
+function extension(type: string) {
+  const ext = Object.entries(mediaTypes).find(([, mime]) => mime === type)?.[0];
+  if (!ext) throw new Error("文件类型不支持");
+  return ext;
 }
 
-/** 文件内容变化时 URL 自动变化，避免客户端继续命中旧版 CDN 缓存。 */
+/** 图片母版按版本保留，老作品和视频仍可按原有键定位。 */
+export function originalKey(id: string, original?: Manifest["original"]) {
+  if (!original?.mime_type.startsWith("image/")) return `originals/${id}`;
+  return `originals/${id}/${original.sha256.slice(0, 16)}.${extension(original.mime_type)}`;
+}
+
+/** 新图按像素规格及短摘要分发。旧清单和视频原有命名保留，摘要校验始终用完整值。 */
 export function assetKey(id: string, item: Manifest["assets"][number]) {
-  const ext = Object.keys(mediaTypes).find(key => mediaTypes[key as keyof typeof mediaTypes] === item.mime_type);
-  return `wallpapers/${id}/${item.target}/${item.role}/${item.variant}-${item.sha256}.${ext}`;
+  const compact = ["image", "thumbnail", "preview"].includes(item.role) &&
+    item.variant === item.width + "x" + item.height;
+  const hash = compact ? item.sha256.slice(0, 16) : item.sha256;
+  return `wallpapers/${id}/${item.target}/${item.role}/${item.variant}-${hash}.${extension(item.mime_type)}`;
+}
+
+/** 公开路径允许视频用途中的下划线，严格排除母版前缀和路径跳转。 */
+export function isPublicKey(key: string) {
+  return /^wallpapers\/[a-z0-9_/-]+\.[a-z0-9]+$/.test(key);
 }

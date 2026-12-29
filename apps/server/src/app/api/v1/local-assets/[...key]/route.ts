@@ -1,3 +1,4 @@
+import { isPublicKey } from "@/lib/manifest";
 import { bindings } from "@/lib/database";
 import type { Headers as WorkerHeaders } from "@cloudflare/workers-types";
 
@@ -7,7 +8,7 @@ export async function GET(request: Request, context: RouteContext<"/api/v1/local
     return new Response(null, { status: 404 });
   }
   const key = (await context.params).key.join("/");
-  if (!/^wallpapers\/[a-z0-9/-]+\.[a-z0-9]+$/.test(key)) return new Response(null, { status: 404 });
+  if (!isPublicKey(key)) return new Response(null, { status: 404 });
   const bytes = request.headers.get("range");
   // Wrangler 代理接受 Web Headers，Worker 侧的类型还带有专属 getAll 方法。
   const rangeHeaders = bytes ? new Headers({ range: bytes }) as unknown as WorkerHeaders : undefined;
