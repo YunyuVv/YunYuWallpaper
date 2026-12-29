@@ -31,6 +31,15 @@ export YUNYU_ADMIN_PROD_URL=https://gallery.example.com
 pnpm -s admin stats --env prod
 ```
 
+若当前 Mac 已有受信任的本机生产配置和对应钥匙串条目，新终端或新 Agent 可从仓库根目录执行以下只读检查。先核对配置中的主域名。命令只设置本次调用的目标地址，令牌由 CLI 按该地址从钥匙串取用。每次正式操作仍要带 `--env prod`。
+
+```sh
+YUNYU_ADMIN_PROD_URL="$(jq -er '.routes[0] | select(.custom_domain == true) | "https://" + .pattern' localDocs/wrangler.production.json)" \
+  pnpm -s admin stats --env prod
+```
+
+新机器不会随 Git 获得本机配置和令牌。无钥匙串条目时先通过授权渠道配置，不借用管理员密码或部署凭据。若刚启用后短暂返回 503，先核实 Worker 流量版本及密钥名称，等配置生效后再试只读查询，不重复创建令牌。
+
 ### 权限
 
 所有请求都需要 `wallpaper:read`。未设置权限时只有读取权限。多项以英文逗号或空格分隔，未知权限导致拒绝服务。无需删除权限的常用配置如下。
