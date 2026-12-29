@@ -9,7 +9,23 @@ on:
         required: true
         type: string
   push:
+    branches: [main]
     tags: ['api-v*']
+    paths:
+      - 'apps/server/**'
+      - '!apps/server/**/*.md'
+      - '!apps/server/.env.example'
+      - '!apps/server/wrangler.jsonc'
+      - '!apps/server/open-next.config.ts'
+      - '!apps/server/scripts/cloudflare-assets.mjs'
+      - 'packages/**'
+      - '!packages/apple-core/**'
+      - '!packages/**/*.md'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.dockerignore'
+      - '.github/workflows/api-image.yml'
 
 permissions:
   contents: read
@@ -20,7 +36,7 @@ defaults:
 
 # 同一时间只允许一批发布任务为版本打标签。
 concurrency:
-  group: yunyu-api-release
+  group: yunyu-api-release-${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'main' || 'version' }}
   cancel-in-progress: false
 
 jobs:
@@ -36,8 +52,12 @@ jobs:
         env:
           INPUT_VERSION: ${{ inputs.version }}
         run: |
-          version="${INPUT_VERSION:-${GITHUB_REF_NAME#api-v}}"
-          [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || exit 1
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main ]]; then
+            version="sha-$GITHUB_SHA"
+          else
+            version="${INPUT_VERSION:-${GITHUB_REF_NAME#api-v}}"
+            [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || exit 1
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/yunyuwallpaper-api" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v6
@@ -115,17 +135,24 @@ jobs:
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           # 正式版本不覆盖，重复运行请先确认前一次发布结果。
-          if docker buildx imagetools inspect "$IMAGE:$VERSION" >/dev/null 2>&1; then
+          if [[ "$VERSION" != sha-* ]] && docker buildx imagetools inspect "$IMAGE:$VERSION" >/dev/null 2>&1; then
             echo "::error::镜像版本已存在，请使用新版本号"
             exit 1
           fi
-          docker buildx imagetools create -t "$IMAGE:$VERSION" -t "$IMAGE:sha-$GITHUB_SHA" \
+          tags=(-t "$IMAGE:$VERSION")
+          if [[ "$VERSION" != sha-* ]]; then tags+=(-t "$IMAGE:sha-$GITHUB_SHA"); fi
+          docker buildx imagetools create "${tags[@]}" \
             "$IMAGE:build-$GITHUB_RUN_ID-amd64" "$IMAGE:build-$GITHUB_RUN_ID-arm64"
           docker buildx imagetools inspect "$IMAGE:$VERSION" | tee index.txt
           digest=$(awk '$1=="Digest:" {print $2; exit}' index.txt)
           [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
           docker buildx imagetools inspect "$IMAGE@$digest" --raw |
             jq -e '[.manifests[].platform | select(.os=="linux") | .architecture] | sort == ["amd64","arm64"]'
+          # 只有主分支自动构建才能更新 latest，手动发版和旧标签不改变它。
+          if [[ "$VERSION" == sha-* ]]; then
+            docker buildx imagetools create -t "$IMAGE:latest" "$IMAGE@$digest"
+            docker buildx imagetools inspect "$IMAGE:latest" | awk -v d="$digest" '$1=="Digest:" && $2==d {ok=1} END {exit !ok}'
+          fi
           {
             echo "### $IMAGE:$VERSION"
             echo '已验证 linux/amd64 和 linux/arm64。1Panel 可固定以下镜像摘要。'

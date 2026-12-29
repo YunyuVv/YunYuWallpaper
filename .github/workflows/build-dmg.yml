@@ -1,27 +1,68 @@
 name: Build DMG
 
 permissions:
-  contents: write
+  contents: read
 
 on:
   push:
     branches: [ "main" ]
     paths:
-      - 'apps/macos/wallpaper/**'
-      - 'apps/macos/wallpaper.xcodeproj/**'
-      - 'packages/apple-core/**'
-      - '.github/workflows/build-dmg.yml'
+      # 只有工程文件中的 MARKETING_VERSION 能触发新版本发布。
+      - 'apps/macos/wallpaper.xcodeproj/project.pbxproj'
   workflow_dispatch:
 
 jobs:
+  version:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    outputs:
+      release: ${{ steps.compare.outputs.release }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: 仅发布高于推送前版本和已有标签的新版本
+        id: compare
+        env:
+          BEFORE: ${{ github.event.before }}
+        shell: bash
+        run: |
+          project=apps/macos/wallpaper.xcodeproj/project.pbxproj
+          # 两套构建配置应当共用一个三段式版本号，比较整个 push 而非最后一个提交。
+          read_marketing_version() {
+            git show "$1:$project" | awk '/^[[:space:]]*MARKETING_VERSION = / {sub(/;$/, "", $3); print $3}' | sort -u
+          }
+          current=$(read_marketing_version HEAD)
+          previous=0.0.0
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            previous=$(read_marketing_version "$BEFORE")
+          fi
+          pattern='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+          [[ "$current" =~ $pattern && "$previous" =~ $pattern ]] || exit 1
+          highest=$({ echo "$previous"; git tag -l 'v*' | sed -nE 's/^v([0-9]+\.[0-9]+\.[0-9]+)$/\1/p'; } | sort -V | tail -1)
+          if [[ "$current" != "$highest" && "$(printf '%s\n' "$highest" "$current" | sort -V | tail -1)" == "$current" ]]; then
+            echo "release=$current" >> "$GITHUB_OUTPUT"
+          else
+            echo "版本 ${current} 未超过 ${highest}，跳过打包。" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   build:
+    needs: version
+    if: needs.version.outputs.release != ''
     runs-on: macos-latest
+    permissions:
+      contents: write
+    concurrency: macos-release-${{ needs.version.outputs.release }}
     env:
       APP_NAME: YunYuWallpaper
+      RELEASE_VERSION: ${{ needs.version.outputs.release }}
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Set Xcode
         uses: maxim-lobanov/setup-xcode@v1
@@ -30,14 +71,14 @@ jobs:
 
       - name: Build Release App
         run: |
-          # 禁用代码签名以避免 CI 中缺少签名证书导致构建失败。
-          # 如果你需要生产签名（发布到 App Store 或有签名需求），请参考下方说明并在 workflow 中安装证书与 provisioning profile。
+          # 保留 Release 优化，分文件编译以避开 Swift 6.3.3 全模块生成 IR 时的崩溃。
           xcodebuild \
             -project apps/macos/wallpaper.xcodeproj \
             -scheme wallpaper \
             -destination 'platform=macOS' \
             -configuration Release \
             -derivedDataPath build \
+            SWIFT_COMPILATION_MODE=incremental \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
@@ -52,6 +93,7 @@ jobs:
           fi
           # 使用构建产物的实际版本号，避免安装包与应用版本不一致。
           APP_VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP_PATH/Contents/Info.plist")
+          test "$APP_VERSION" = "$RELEASE_VERSION"
           echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
 
           # Prepare a temporary read-write image
@@ -182,6 +224,7 @@ jobs:
         uses: softprops/action-gh-release@v1
         with:
           tag_name: "v${{ env.APP_VERSION }}"
+          target_commitish: ${{ github.sha }}
           name: "${{ env.APP_NAME }} ${{ env.APP_VERSION }}"
           body: "Automated release for ${{ env.APP_NAME }} v${{ env.APP_VERSION }} (artifact ${{ env.APP_NAME }}-${{ env.APP_VERSION }}.dmg)"
           files: ${{ env.APP_NAME }}-${{ env.APP_VERSION }}.dmg
