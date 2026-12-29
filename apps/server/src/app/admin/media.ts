@@ -5,7 +5,7 @@ import type { Manifest } from "@/lib/manifest";
 /** 每次上传只制作选中设备的规格。 */
 type Resource = Manifest["assets"][number];
 /** 保留二进制与登记元数据的对应关系，重试时复用同一作品标识。 */
-export type Prepared = { slug: string; original: Manifest["original"]; color: string;
+export type Prepared = { singleBucket: boolean; slug: string; original: Manifest["original"]; color: string;
   resources: { blob: Blob; meta: Resource }[] };
 
 /** 文件在本机完成摘要计算，不依赖第三方处理服务。 */
@@ -94,23 +94,28 @@ export async function inspectImage(file: File) {
 export type Inspection = Awaited<ReturnType<typeof inspectImage>>;
 
 /** 选择文件只在本地预处理，保存后才开始上传。 */
-export async function prepare(file: File, checked?: Inspection, id?: string): Promise<Prepared> {
+export async function prepare(file: File, singleBucket: boolean, checked?: Inspection, id?: string): Promise<Prepared> {
   validate(file);
   const slug = id ?? (file.type.startsWith("video/") ? crypto.randomUUID() : imageSlug());
   const original = checked?.original ?? await describe(file);
-  if (file.type.startsWith("video/")) return { slug, original, ...await processVideo(file, original) };
+  if (file.type.startsWith("video/")) return { singleBucket, slug, original, ...await processVideo(file, original) };
   const image = await createImageBitmap(file);
   try {
     const resources: Prepared["resources"] = [];
     let color = "";
     // 串行编码并及时释放画布，避免同时保留多张 4K 位图。
-    for (const spec of imageSpecs(image.width, image.height)) {
+    const specs = imageSpecs(image.width, image.height, singleBucket);
+    for (const spec of specs) {
+      if (singleBucket && spec.role === "image" && spec.width === image.width && spec.height === image.height) {
+        resources.push({ blob: file, meta: { ...original, ...spec, target: "desktop" } });
+        continue;
+      }
       const result = checked && spec.role === "thumbnail" ? checked.thumb : await render(image, spec.width, spec.height, Math.max(spec.width, spec.height), spec.role);
       result.meta.variant = spec.variant;
       resources.push({ blob: result.blob, meta: result.meta });
       if (result.color) color = result.color;
     }
-    return { slug, original, color, resources };
+    return { singleBucket, slug, original, color, resources };
   } finally { image.close(); }
 }
 
@@ -118,7 +123,8 @@ export async function prepare(file: File, checked?: Inspection, id?: string): Pr
 export async function transfer(file: File, data: Prepared, slug: string, target: Resource["target"],
   progress: (finished: number, total: number) => void, signal?: AbortSignal) {
   const assets = data.resources.map(r => ({ ...r.meta, target }));
-  const files = [{ meta: data.original, blob: file }, ...data.resources.map((r, i) => ({ blob: r.blob, meta: assets[i] }))];
+  const files = [{ meta: data.original, blob: file }, ...data.resources
+    .map((r, i) => ({ blob: r.blob, meta: assets[i] })).filter(r => !data.singleBucket || r.blob !== file)];
   for (const [i, part] of files.entries()) {
     progress(i, files.length);
     await request("upload", "PUT", { id: slug, meta: part.meta }, part.blob, signal);

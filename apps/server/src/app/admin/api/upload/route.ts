@@ -1,5 +1,5 @@
 import { ApiError } from "@/lib/catalog";
-import { bindings, store } from "@/lib/database";
+import { mediaBucket, store } from "@/lib/database";
 import { mediaBase, respond } from "@/lib/http";
 import { r2Client } from "@/lib/r2";
 import { authenticate, checkOrigin } from "@/lib/session";
@@ -21,7 +21,7 @@ export function PUT(request: Request) {
         if (result.ok) return;
         if (result.status !== 412) throw new Error("R2 写入失败");
       } else {
-        const bucket = privateFile ? bindings().ORIGINALS : bindings().PUBLIC_MEDIA;
+        const bucket = mediaBucket(privateFile);
         if (await bucket.put(key, body, { sha256, onlyIf: { etagDoesNotMatch: "*" },
           httpMetadata: { contentType: mime }, customMetadata: { sha256 } })) return;
       }

@@ -19,6 +19,13 @@ export async function upload(request: Request, db: CatalogStore,
   if (Number(request.headers.get("content-length")) !== meta.size_bytes ||
       request.headers.get("content-type") !== meta.mime_type) throw new ApiError(400, "文件规格不一致");
   if (!("role" in meta) && meta.mime_type.startsWith("image/")) await checkOriginal(db, id, meta.sha256);
+  // 若 API 调用方把同一份原件再次作为成品发送，只复用已经核验过的对象。
+  if (process.env.R2_BUCKET && "role" in meta && (meta.role === "image" || meta.role === "video")) {
+    const master = await db.head(true, originalKey(id, meta));
+    if (master?.sha256 === meta.sha256 && master.size === meta.size_bytes && master.mime === meta.mime_type) {
+      return { reused: true };
+    }
+  }
   const key = "role" in meta ? assetKey(id, meta) : originalKey(id, meta);
   const privateFile = !("role" in meta);
   const exists = await db.head(privateFile, key);

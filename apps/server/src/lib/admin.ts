@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ApiError, publicUrl, publish, retireAssets } from "./catalog.ts";
+import { ApiError, assetUrl, publish, retireAssets } from "./catalog.ts";
 import type { CatalogStore, Statement } from "./database";
 import { manifest, slug, target, type Manifest } from "./manifest.ts";
 
@@ -195,7 +195,7 @@ export async function changeLibrary(db: CatalogStore, raw: unknown) {
 export type Group = { db_id: number; id: string; slug: string; name: string; sort_order: number; is_visible: number;
   description?: string; used: number };
 
-/** 仅返回分发资源地址，私有母版不进入浏览器数据。 */
+/** 仅返回已登记规格的访问地址，原图下载使用短期签名。 */
 type Media = Manifest["assets"][number] & { url: string };
 /** 所有设备共用的作品信息。 */
 export type Work = { db_id: number; id: string; title: string; category: string; description: string | null; updated_at_ms: number;
@@ -265,13 +265,13 @@ export async function library(db: CatalogStore, params: URLSearchParams, base: s
     ]);
     for (const {wallpaper_id, object_key, ...a} of assets) {
       works.get(Number(wallpaper_id))!.assets.push({ ...a, size_bytes: Number(a.size_bytes),
-        duration_ms: Number(a.duration_ms) || undefined, url: publicUrl(base, object_key) });
+        duration_ms: Number(a.duration_ms) || undefined, url: await assetUrl(base, object_key, a.role) });
     }
     for (const row of tagRows) works.get(Number(row.wallpaper_id))!.tags.push(row.tag_id);
     for (const row of memberships) works.get(Number(row.wallpaper_id))!.collections.push(row.collection_id);
   }
   return { items: [...works.values()], categories, tags, collections, stats, matched: Number(matched.n),
-    pages: Math.ceil(Number(matched.n) / size), media: base,
+    pages: Math.ceil(Number(matched.n) / size), media: base, singleBucket: Boolean(process.env.R2_BUCKET),
     database: process.env.DATABASE_URL ? "PostgreSQL" : process.env.NODE_ENV === "development" ? "本地 SQLite（D1 模拟）" : "Cloudflare D1" };
 }
 

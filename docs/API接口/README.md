@@ -13,6 +13,7 @@
 | `GET /api/v1/collections/{id}` | 专题信息和分页作品 | 专题 slug 和 `target` 必填，可选 `limit`、`cursor` |
 | `GET /api/v1/wallpapers` | 分页查询可用作品 | 必传 `target`，可选 `category`、`q`、`sort`、`limit`、`cursor` |
 | `GET /api/v1/wallpapers/{id}` | 返回当前设备的公开资源和摘要 | 传列表返回的 `id` 与相同的 `target` |
+| `GET /api/v1/wallpapers/{id}/download` | 按成品摘要生成浏览器保存链接 | 必传 `target` 和该设备成品的 `sha256` |
 | `POST /api/v1/admin/wallpapers` | 核验已上传的对象并发布完整清单 | 可信发布端使用 Bearer 令牌，客户端不持有该令牌 |
 
 设备参数可取 `desktop`、`phone` 或 `tablet`。列表默认每页 20 条，最多 50 条。将 `next_cursor` 作为下一页的 `cursor`，保持设备、筛选和排序不变，直到返回 `null`。更换条件时从第一页开始，游标不要跨接口混用。
@@ -41,7 +42,9 @@ curl -fsS 'http://localhost:16666/api/v1/wallpapers?target=desktop&limit=10'
 curl -fsS 'http://localhost:16666/api/v1/wallpapers/summer-breeze?target=desktop'
 ```
 
-用 `thumbnail_url` 展示列表，再从详情的 `assets` 中选择 `image` 或 `video`，按 `url` 下载并用 `sha256` 核对内容。封面和预览只用于展示。发布与替换规则见[发布工具](../../tools/publish/README.md)。
+用 `thumbnail_url` 展示列表，再从详情的 `assets` 中选择 `image` 或 `video`，按 `url` 下载并用 `sha256` 核对内容。封面和预览只用于展示。线上单桶的 image、video 返回签发后 600 秒有效的 GET 地址。保留完整查询串，过期后刷新详情并核对所选规格的摘要。不要记录或长期保存签名链接。发布与替换规则见[发布工具](../../tools/publish/README.md)。
+
+浏览器点击下载时请求 `GET /api/v1/wallpapers/{id}/download?target=desktop&sha256=<成品摘要>`，得到 `url` 和 `filename`。摘要为 64 位小写十六进制。单桶签名有效期 600 秒，包含附件响应头，浏览器直接向 R2 发起 GET。本机模拟桶使用开发直链。参数非法返回 400，作品不可见、设备不符或没有匹配的成品返回 404，服务配置异常返回 503。
 
 ## 网页管理专用接口
 
@@ -53,7 +56,7 @@ curl -fsS 'http://localhost:16666/api/v1/wallpapers/summer-breeze?target=desktop
 | `DELETE /admin/api/session` | 撤销当前会话并清除 Cookie |
 | `GET /admin/api/database` | 只读浏览当前库。可选 `table`（默认 wallpapers）、`page`（从 1 开始）、`size`（20、50、100，默认 20）。返回 `tables`、`table`、`columns`、`rows`、`total`、`page`、`pages` 和 `size`。越界页回到末页，空表保留列名。未登录返回 401，表不存在返回 404 |
 | `GET /admin/api/library` | 可选 `q`、`status`、`category`、`type`（image 或 video）、`target`（desktop、phone、tablet）、`page`。类型和设备须命中同一成品。每页 24 件，按 `updated_at_ms` 倒序，返回作品、分组、全库状态计数、匹配数及页数 |
-| `PUT /admin/api/upload` | 二进制文件，`X-Yunyu-File` 为包含 `id`、`meta` 的 JSON。服务端根据文件或分发规格选择桶和对象键，文件长度与摘要必须一致 |
+| `PUT /admin/api/upload` | 二进制文件，`X-Yunyu-File` 为包含 `id`、`meta` 的 JSON。服务端根据文件或分发规格选择存储位置和对象键，文件长度与摘要必须一致 |
 | `POST /admin/api/library` | `action` 支持 `create`、`edit`、`replace`、`delete`、`changeStatus`、`saveGroup`、`removeGroup`、`checkImages`、`organize`，处理作品、分组、查重与增量整理 |
 
 静态图片上传时以私有母版完整 SHA-256 查重，跨作品重复返回 409。单设备纯图片作品替换时先用原 slug 上传文件，再向管理列表提交与 `create` 同结构的完整清单，改用 `action: "replace"` 并附带列表中的 `db_id` 和 `updated_at_ms`。保留当前设备，状态可为草稿、已发布或已下架。删除只允许草稿或已下架的静态作品，提交 `{"action":"delete","id":"green-hills","db_id":2,"updated_at_ms":1234567890000}`，实际值取最新管理列表。版本过期时刷新再操作。私有母版保留，撤下的文件不会立即失效。
@@ -72,7 +75,7 @@ curl -fsS 'http://localhost:16666/api/v1/wallpapers/summer-breeze?target=desktop
 
 ### 网页上传并登记一张图片
 
-1. 同源页面先登录，查询 `GET /admin/api/library` 获取分类。已有分类用其 slug，避免重复新建。管理会话与发布工具使用的 Bearer 令牌相互独立。
+1. 同源页面先登录，查询 `GET /admin/api/library` 获取分类和 `singleBucket`。单桶中与母版相同的成品仍需登记，但可跳过重复上传。已有分类用其 slug，避免重复新建。管理会话与发布工具使用的 Bearer 令牌相互独立。
 2. 为本次作品生成唯一的 `slug`。母版、缩略图、预览图和正式壁纸分别调用 `PUT /admin/api/upload`。请求体为文件原始字节。按文件设置 `Content-Type`，并通过 `X-Yunyu-File` 发送序列化的 `{id, meta}`。其中 `id` 为作品 slug，母版 meta 对应 OpenAPI 的 File，公开资源 meta 对应 Asset 加 target。
 3. 全部上传成功后调用 `POST /admin/api/library`，使用 `action: create` 和完整清单。可选 `draft` 或 `published`。新建不会覆盖已有作品。下方为浏览器同源调用示例，传入的 `item` 使用发布接口清单结构，`files` 按母版、各分发规格的顺序排列。
 
@@ -103,4 +106,4 @@ async function addWallpaper(item, files, status = "draft") {
 }
 ```
 
-清单示例见[在线文档](http://localhost:16666/admin/api-docs)。草稿会写入分发文件，公开桶直链不随作品下架失效。只需批量发布预制文件时可直接使用[发布工具](../../tools/publish/README.md)，同一 slug 会整体替换已有资源登记。
+清单示例见[在线文档](http://localhost:16666/admin/api-docs)。草稿会写入分发文件，公开预览直链不随作品下架失效，已签发的成品链接到期失效。只需批量发布预制文件时可直接使用[发布工具](../../tools/publish/README.md)，同一 slug 会整体替换已有资源登记。

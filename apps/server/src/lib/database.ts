@@ -17,11 +17,19 @@ export interface CatalogStore {
   head(privateFile: boolean, key: string): Promise<ObjectInfo | null>;
 }
 
-/** Cloudflare 运行时使用原生 D1 和双桶绑定。 */
+/** Cloudflare 运行时使用原生 D1。线上单桶和本机模拟双桶分开配置。 */
 export function bindings() {
   return getCloudflareContext().env as CloudflareEnv & {
-    DB: D1Database; ORIGINALS: R2Bucket; PUBLIC_MEDIA: R2Bucket;
+    DB: D1Database; MEDIA?: R2Bucket; ORIGINALS: R2Bucket; PUBLIC_MEDIA: R2Bucket;
   };
+}
+
+/** 单桶环境缺少绑定时直接失败，避免把私有文件写入旧公开桶。 */
+export function mediaBucket(privateFile: boolean) {
+  const env = bindings();
+  if (!process.env.R2_BUCKET) return privateFile ? env.ORIGINALS : env.PUBLIC_MEDIA;
+  if (!env.MEDIA) throw new Error("未配置 MEDIA 绑定");
+  return env.MEDIA;
 }
 
 /** D1 batch 中任意一条语句失败时，整件作品一起回滚。 */
@@ -40,7 +48,7 @@ function cloudflareStore(): CatalogStore {
     },
     /** 根据用途选择私有或公开桶。 */
     async head(privateFile, key) {
-      const object = await (privateFile ? env.ORIGINALS : env.PUBLIC_MEDIA).head(key);
+      const object = await mediaBucket(privateFile).head(key);
       return object && { size: object.size, mime: object.httpMetadata?.contentType, sha256: object.customMetadata?.sha256 };
     },
   };

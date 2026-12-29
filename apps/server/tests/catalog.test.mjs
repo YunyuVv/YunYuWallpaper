@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { manifest, assetKey, originalKey } from "../src/lib/manifest.ts";
-import { list, detail, publish } from "../src/lib/catalog.ts";
+import { list, detail, publish, browserDownload } from "../src/lib/catalog.ts";
 import { authorize } from "../src/lib/http.ts";
 
 const numericMigration = readFileSync(new URL("../db/migrations/0003_numeric_ids.sql", import.meta.url), "utf8");
@@ -36,7 +36,7 @@ function fixture(t, legacy = false) {
     /** 按真实对象键准备两类桶的返回数据。 */
     upload(work) {
       objects.set("private/" + originalKey(work.slug, work.original), work.original);
-      for (const a of work.assets) objects.set("public/" + assetKey(work.slug, a), a);
+      for (const a of work.assets) objects.set("public/" + assetKey(work.slug, a, work.original), a);
     },
     /** 未上传或访问错误的桶时返回空结果。 */
     async head(privateFile, key) {
@@ -93,11 +93,15 @@ test("发布、重复发布、设备隔离、隐藏分类和私有母版隔离",
   const work = await detail(db, item.slug, params, base);
   assert.equal(work.assets.length, 3);
   assert.ok(work.assets.every(a => a.url.startsWith(base + "/wallpapers/")));
+  const selection = new URLSearchParams({ target: "desktop", sha256: file.sha256 });
+  const browser = await browserDownload(db, item.slug, selection, base);
+  assert.ok(work.assets.some(a => a.role !== "thumbnail" && a.url === browser.url));
   assert.doesNotMatch(JSON.stringify(work), /originals|object_key|thumbnail_key/);
   await assert.rejects(detail(db, item.slug, new URLSearchParams("target=phone"), base), { status: 404 });
   db.sql.exec("UPDATE categories SET is_visible=0");
   assert.equal((await list(db, params, base)).items.length, 0);
   await assert.rejects(detail(db, item.slug, params, base), { status: 404 });
+  await assert.rejects(browserDownload(db, item.slug, selection, base), { status: 404 });
 });
 
 test("资源登记失败时旧版可见内容保持完整", async t => {
@@ -330,6 +334,8 @@ test("重新发布复用同一规格的数字编号，允许更换缩略图规�
 
 test("静态图处理保留比例、限制长边、避免重复规格，短路径单独校验完整摘要", async () => {
   const { imageSpecs, imageSlug, dominantColor } = await import("../../../packages/media-processing/image.mjs");
+  assert.equal(imageSpecs(5120, 2880, true).at(-1).variant, "5120x2880");
+  assert.equal(imageSpecs(3840, 2160, true).filter(s => s.width === 3840).length, 1);
   assert.deepEqual(imageSpecs(3840, 2160).map(s => s.variant),
     ["640x360", "1600x900", "1920x1080", "2560x1440", "3840x2160"]);
   assert.deepEqual(imageSpecs(1200, 2400).map(s => s.variant), ["320x640", "800x1600", "960x1920", "1200x2400"]);
@@ -543,4 +549,66 @@ test("批量预检按母版查重，整理仅追加关联，版本冲突与隐�
   await assert.rejects(change({ ...archive, version: { db_id: old.db_id, updated_at_ms: old.updated_at_ms } }), { status: 409 });
   await change({ ...archive, version: { db_id: latest.db_id, updated_at_ms: latest.updated_at_ms } });
   assert.equal((await current("hills")).status, "archived");
+});
+
+test("单桶只公开缩略图和预览，签名仅指向已发布规格，原件复用且不参与清理", async t => {
+  const env = { R2_BUCKET: "test-bucket", R2_ACCOUNT_ID: "0".repeat(32),
+    R2_ACCESS_KEY_ID: "test-key", R2_SECRET_ACCESS_KEY: "test-secret" };
+  const previous = { ...process.env };
+  Object.assign(process.env, env);
+  t.after(() => {
+    for (const name of Object.keys(env)) {
+      if (previous[name] === undefined) delete process.env[name];
+      else process.env[name] = previous[name];
+    }
+  });
+  const db = fixture(t);
+  const small = { ...photo, variant: "1080p", width: 1920, height: 1080, sha256: "b".repeat(64) };
+  const work = { ...item, assets: [{ ...item.assets[0], sha256: "c".repeat(64) },
+    { ...small, role: "preview", sha256: "d".repeat(64) }, small, photo] };
+  db.upload(work);
+  const duplicate = new Request("https://example.test", { method: "PUT", headers: {
+    "x-yunyu-file": JSON.stringify({ id: work.slug, meta: photo }),
+    "content-type": file.mime_type, "content-length": String(file.size_bytes),
+  } });
+  assert.deepEqual(await upload(duplicate, db, () => assert.fail("原图不应重复写入")), { reused: true });
+  const params = new URLSearchParams("target=desktop");
+  await publish(db, work);
+  const result = await detail(db, work.slug, params, base);
+  assert.ok(result.thumbnail_url.startsWith(base + "/thumbnails/"));
+  assert.ok(result.assets.find(a => a.role === "preview").url.startsWith(base + "/previews/"));
+  for (const asset of result.assets.filter(a => a.role === "image")) {
+    const url = new URL(asset.url);
+    assert.equal(url.host, env.R2_ACCOUNT_ID + ".r2.cloudflarestorage.com");
+    assert.equal(url.searchParams.get("X-Amz-Expires"), "600");
+    assert.equal(url.searchParams.get("X-Amz-Signature").length, 64);
+    assert.equal(url.pathname, "/test-bucket/" + (asset.variant === "4k"
+      ? originalKey(work.slug, file) : assetKey(work.slug, small)));
+  }
+  const selected = new URLSearchParams({ target: "desktop", sha256: file.sha256 });
+  const attachment = await browserDownload(db, work.slug, selected, base);
+  const signed = new URL(attachment.url);
+  assert.equal(attachment.filename, "hills-3840x2160.png");
+  assert.equal(signed.pathname, "/test-bucket/" + originalKey(work.slug, file));
+  assert.equal(signed.searchParams.get("response-content-disposition"), 'attachment; filename="hills-3840x2160.png"');
+  assert.equal(signed.searchParams.get("X-Amz-Expires"), "600");
+  assert.equal(signed.searchParams.get("X-Amz-Signature").length, 64);
+  for (const [target, sha256] of [["phone", file.sha256], ["desktop", "c".repeat(64)], ["desktop", "d".repeat(64)]]) {
+    await assert.rejects(browserDownload(db, work.slug, new URLSearchParams({ target, sha256 }), base), { status: 404 });
+  }
+  await assert.rejects(browserDownload(db, work.slug, new URLSearchParams("target=desktop&sha256=bad"), base), { name: "ZodError" });
+  const { assetUrl, publicUrl } = await import("../src/lib/catalog.ts");
+  assert.throws(() => publicUrl(base, "originals/hills/photo.png"));
+  await assert.rejects(assetUrl(base, "originals/../other/file.jpg", "image"));
+  await assert.rejects(assetUrl(base, "originals/hills/photo.png", "preview"));
+  delete process.env.R2_SECRET_ACCESS_KEY;
+  await assert.rejects(detail(db, work.slug, params, base), /R2/);
+  Object.assign(process.env, env);
+  db.sql.exec("UPDATE wallpapers SET status='archived'");
+  await assert.rejects(detail(db, work.slug, params, base), { status: 404 });
+  await assert.rejects(browserDownload(db, work.slug, selected, base), { status: 404 });
+  const archived = await library(db, new URLSearchParams(), base);
+  assert.ok(archived.items[0].assets.find(a => a.role === "image").url.includes("X-Amz-Signature"));
+  await publish(db, { ...work, assets: [work.assets[0], small] });
+  assert.equal(db.sql.prepare("SELECT COUNT(*) AS n FROM retired_assets WHERE object_key LIKE 'originals/%'").get().n, 0);
 });

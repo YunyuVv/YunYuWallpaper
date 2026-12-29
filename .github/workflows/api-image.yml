@@ -1,0 +1,134 @@
+name: Publish API image
+run-name: API ${{ inputs.version || github.ref_name }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 镜像版本号，例如 1.0.0
+        required: true
+        type: string
+  push:
+    tags: ['api-v*']
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+# 同一时间只允许一批发布任务为版本打标签。
+concurrency:
+  group: yunyu-api-release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      image: ${{ steps.release.outputs.image }}
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - name: 确认版本及目标仓库
+        id: release
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          version="${INPUT_VERSION:-${GITHUB_REF_NAME#api-v}}"
+          [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || exit 1
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/yunyuwallpaper-api" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: 检查类型并运行服务端测试
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm check:server
+          pnpm test:server
+
+  build:
+    needs: check
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    env:
+      ARCH: ${{ matrix.arch }}
+      CANDIDATE: ${{ needs.check.outputs.image }}:build-${{ github.run_id }}-${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: 原生构建生产镜像
+        run: |
+          docker buildx build --load --provenance=false --platform "linux/$ARCH" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=${{ needs.check.outputs.version }}" \
+            -f apps/server/Dockerfile -t "$CANDIDATE" .
+          test "$(docker image inspect --format '{{.Architecture}}' "$CANDIDATE")" = "$ARCH"
+      - name: 启动容器并核对健康、管理页面和接口契约
+        run: |
+          docker run -d --name api-check -p 127.0.0.1:16666:3000 "$CANDIDATE"
+          trap 'docker logs api-check; docker rm -f api-check' EXIT
+          base=http://127.0.0.1:16666
+          curl -fsS --retry 12 --retry-connrefused --retry-all-errors --retry-delay 2 "$base/api/v1/health" | jq -e '.status=="ok"'
+          curl -fsS "$base/admin" -o /dev/null
+          curl -fsS "$base/openapi.yaml" | cmp - packages/api-contracts/openapi.yaml
+      - name: 推送已通过验证的平台镜像
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$CANDIDATE"
+
+  publish:
+    needs: [check, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    env:
+      IMAGE: ${{ needs.check.outputs.image }}
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - name: 合并多架构索引并从 GHCR 回读验证
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          # 正式版本不覆盖，重复运行请先确认前一次发布结果。
+          if docker buildx imagetools inspect "$IMAGE:$VERSION" >/dev/null 2>&1; then
+            echo "::error::镜像版本已存在，请使用新版本号"
+            exit 1
+          fi
+          docker buildx imagetools create -t "$IMAGE:$VERSION" -t "$IMAGE:sha-$GITHUB_SHA" \
+            "$IMAGE:build-$GITHUB_RUN_ID-amd64" "$IMAGE:build-$GITHUB_RUN_ID-arm64"
+          docker buildx imagetools inspect "$IMAGE:$VERSION" | tee index.txt
+          digest=$(awk '$1=="Digest:" {print $2; exit}' index.txt)
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          docker buildx imagetools inspect "$IMAGE@$digest" --raw |
+            jq -e '[.manifests[].platform | select(.os=="linux") | .architecture] | sort == ["amd64","arm64"]'
+          {
+            echo "### $IMAGE:$VERSION"
+            echo '已验证 linux/amd64 和 linux/arm64。1Panel 可固定以下镜像摘要。'
+            echo
+            echo "\`API_IMAGE=$IMAGE@$digest\`"
+          } >> "$GITHUB_STEP_SUMMARY"

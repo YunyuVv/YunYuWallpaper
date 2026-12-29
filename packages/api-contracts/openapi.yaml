@@ -131,6 +131,35 @@ paths:
               schema: { $ref: '#/components/schemas/WallpaperPage' }
         '400': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
+  /api/v1/wallpapers/{id}/download:
+    get:
+      operationId: getWallpaperDownload
+      summary: 根据已上架成品的摘要获取浏览器下载地址
+      parameters:
+        - $ref: '#/components/parameters/Target'
+        - in: path
+          name: id
+          required: true
+          schema: { $ref: '#/components/schemas/Slug' }
+        - in: query
+          name: sha256
+          required: true
+          description: 当前设备的 image 或 video 资源摘要
+          schema: { type: string, pattern: '^[0-9a-f]{64}$' }
+      responses:
+        '200':
+          description: 直接向存储请求文件。单桶模式签发有效期 600 秒的附件链接。
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url, filename]
+                properties:
+                  url: { type: string, format: uri }
+                  filename: { type: string, example: hills-3840x2160.png }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
   /api/v1/wallpapers/{id}:
     get:
       operationId: getWallpaper
@@ -163,7 +192,7 @@ paths:
                             - type: object
                               required: [url]
                               properties:
-                                url: { type: string, format: uri }
+                                url: { type: string, format: uri, description: "单桶部署中 image 和 video 的 GET 链接有效期 600 秒。过期后重新请求详情，完整保留查询参数。" }
         '400': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }

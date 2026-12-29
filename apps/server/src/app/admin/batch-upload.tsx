@@ -140,7 +140,7 @@ export function BatchUpload({ library, initial, close, done }: Props) {
           if (!group) throw new Error("请选择分类");
           if (intent === "published" && !group.is_visible) throw new Error("请改用可见分类");
           patch(row.id, { state: "saving", note: "生成规格…", intent });
-          const data = await prepare(row.file, info, row.id);
+          const data = await prepare(row.file, library.singleBucket, info, row.id);
           signal.throwIfAborted();
           const uploaded = await transfer(row.file, data, row.id, fields.get("target") as keyof typeof devices,
             (n, total) => {

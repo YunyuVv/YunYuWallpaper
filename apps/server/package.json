@@ -9,7 +9,7 @@
     "start": "node scripts/start.mjs",
     "check": "next typegen && tsc --noEmit",
     "test": "node --test tests/*.test.mjs",
-    "build:cloudflare": "opennextjs-cloudflare build",
+    "build:cloudflare": "opennextjs-cloudflare build && node scripts/cloudflare-assets.mjs",
     "preview:cloudflare": "opennextjs-cloudflare preview"
   },
   "dependencies": {

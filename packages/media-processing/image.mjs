@@ -5,9 +5,10 @@
 /** 长边按档位限制，小图以自身大小收尾，竖图与非 16:9 图片不裁切。
  * @param {number} width
  * @param {number} height
+ * @param {boolean} [includeOriginal] 单桶发布时保留超过 4K 的原始规格。
  * @returns {ImageSpec[]}
  */
-export function imageSpecs(width, height) {
+export function imageSpecs(width, height, includeOriginal = false) {
   if (![width, height].every(n => Number.isSafeInteger(n) && n > 0)) throw new Error("图片尺寸无效");
   /** @type {ImageSpec[]} */
   const specs = [];
@@ -20,6 +21,7 @@ export function imageSpecs(width, height) {
       width: w, height: h, variant: w + "x" + h });
     if (limit >= 1920 && size <= limit) break;
   }
+  if (includeOriginal && size > 3840) specs.push({ role: "image", width, height, variant: width + "x" + height });
   return specs;
 }
 

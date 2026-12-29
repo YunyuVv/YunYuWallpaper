@@ -123,7 +123,7 @@ export function Editor({ work, library, done, close, many }: Actions & { work?: 
     setFile(undefined);
     try {
       if (work && !next.type.startsWith("image/")) throw new Error("请选择静态图片");
-      const data = await prepare(next);
+      const data = await prepare(next, library.singleBucket);
       setPrepared(data);
       setFile(next);
       if (!work) setTitle(next.name.replace(/\.[^.]+$/, "").slice(0, 160));

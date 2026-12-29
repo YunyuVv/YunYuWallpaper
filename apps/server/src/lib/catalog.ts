@@ -1,6 +1,7 @@
+import { r2Client } from "./r2.ts";
 import { z } from "zod";
 import type { CatalogStore, Statement } from "./database";
-import { isPublicKey, assetKey, originalKey, slug, target, type Manifest } from "./manifest.ts";
+import { extension, isPublicKey, assetKey, originalKey, slug, target, type Manifest } from "./manifest.ts";
 
 /** 只把预期的业务错误返回给调用方。 */
 export class ApiError extends Error {
@@ -43,7 +44,7 @@ export async function checkOriginal(db: CatalogStore, slug: string, hash: string
 export function retireAssets(slug: string, now: number): Statement {
   return [`INSERT INTO retired_assets(object_key,retired_at_ms)
     SELECT a.object_key,? FROM wallpaper_assets a JOIN wallpapers w ON w.id=a.wallpaper_id
-    WHERE w.slug=? AND a.role IN ('image','preview','thumbnail')
+    WHERE w.slug=? AND a.object_key NOT LIKE 'originals/%' AND a.role IN ('image','preview','thumbnail')
     ON CONFLICT(object_key) DO UPDATE SET retired_at_ms=excluded.retired_at_ms`, now, slug];
 }
 
@@ -71,9 +72,10 @@ export async function publish(db: CatalogStore, item: Manifest, submission?: Sub
     ? existing.original_key : originalKey(workSlug, item.original);
   const files = [
     { key: master, privateFile: true, file: item.original },
-    ...item.assets.map(file => ({ key: assetKey(workSlug, file), privateFile: false, file })),
+    ...item.assets.map(file => ({ key: assetKey(workSlug, file, item.original), privateFile: false, file })),
   ];
   for (const { key, privateFile, file } of files) {
+    if (!privateFile && key === master) continue; // 同一份原件已在首项核验。
     const info = await db.head(privateFile, key);
     if (!info || info.size !== file.size_bytes || info.mime !== file.mime_type || info.sha256 !== file.sha256) {
       throw new ApiError(409, "对象不存在或元数据不符，拒绝发布");
@@ -118,7 +120,7 @@ export async function publish(db: CatalogStore, item: Manifest, submission?: Sub
         object_key=excluded.object_key,mime_type=excluded.mime_type,width=excluded.width,height=excluded.height,
         size_bytes=excluded.size_bytes,sha256=excluded.sha256,duration_ms=excluded.duration_ms,
         video_codec=excluded.video_codec,frame_rate=excluded.frame_rate`,
-      workSlug, existing ? Number(existing.id) : null, a.target, a.role, a.variant, assetKey(workSlug, a),
+      workSlug, existing ? Number(existing.id) : null, a.target, a.role, a.variant, assetKey(workSlug, a, item.original),
       a.mime_type, a.width, a.height, a.size_bytes, a.sha256, a.duration_ms ?? null,
       a.video_codec ?? null, a.frame_rate ?? null, now]);
   }
@@ -161,6 +163,12 @@ export const entryFields = `e.slug AS id, e.slug, e.title, c.slug AS category, c
 export function publicUrl(base: string, key: string) {
   if (!isPublicKey(key)) throw new Error("无效的分发对象键");
   return `${base}/${key}`;
+}
+
+/** 只给查询命中的成品签名，预览文件统一使用可缓存的公开地址。 */
+export async function assetUrl(base: string, key: string, role: string) {
+  if (process.env.R2_BUCKET && (role === "image" || role === "video")) return r2Client().download(key);
+  return publicUrl(base, key);
 }
 
 /** 剥离内部存储字段，保持列表与详情的公共字段一致。 */
@@ -221,13 +229,28 @@ export async function detail(db: CatalogStore, id: string, params: URLSearchPara
     JOIN wallpaper_assets a ON a.wallpaper_id=e.wallpaper_id AND a.target=e.target
     WHERE e.slug=? AND e.target=? ORDER BY a.role, a.variant`, slug.parse(id), device]);
   if (!rows.length) throw new ApiError(404, "未找到适用于该设备的壁纸");
-  const assets = rows.map(a => ({
-    role: a.role, variant: a.variant, url: publicUrl(base, a.object_key), mime_type: a.mime_type,
+  const assets = await Promise.all(rows.map(async a => ({
+    role: a.role, variant: a.variant, url: await assetUrl(base, a.object_key, a.role), mime_type: a.mime_type,
     width: a.width, height: a.height, size_bytes: Number(a.size_bytes), sha256: a.sha256,
     duration_ms: a.duration_ms === null ? null : Number(a.duration_ms), video_codec: a.video_codec,
     frame_rate: a.frame_rate,
-  }));
+  })));
   const a = rows[0];
   return { ...summary(a, base),
     description: a.description, attribution: a.attribution, source_url: a.source_url, assets };
+}
+
+/** 网页点击下载时重新检查作品可见性和文件摘要，只为选中的成品签发附件链接。 */
+export async function browserDownload(db: CatalogStore, id: string, params: URLSearchParams, base: string) {
+  const input = z.strictObject({ target, sha256: z.string().regex(/^[0-9a-f]{64}$/) }).parse(Object.fromEntries(params));
+  const [row] = await db.query<{ object_key: string; mime_type: string; width: number; height: number }>([
+    `SELECT a.object_key,a.mime_type,a.width,a.height FROM catalog_entries e
+     JOIN wallpaper_assets a ON a.wallpaper_id=e.wallpaper_id AND a.target=e.target
+     WHERE e.slug=? AND e.target=? AND a.sha256=? AND a.role IN ('image','video') LIMIT 1`,
+    slug.parse(id), input.target, input.sha256,
+  ]);
+  if (!row) throw new ApiError(404, "壁纸已更新或下架，请重新选择");
+  const filename = `${id}-${row.width}x${row.height}.${extension(row.mime_type)}`;
+  const url = process.env.R2_BUCKET ? await r2Client().download(row.object_key, filename) : publicUrl(base, row.object_key);
+  return { url, filename };
 }

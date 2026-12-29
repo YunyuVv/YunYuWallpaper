@@ -11,6 +11,7 @@ const endpoints = [
   ["GET", "/api/v1/collections/{id}", "传专题 slug 和 target 查看作品。专题隐藏或没有适用作品时返回 404。"],
   ["GET", "/api/v1/wallpapers", "必传 target，可选 category、q（标题、标识、分类或标签）、sort（latest 或 oldest）、limit（1–50）和 cursor。", "/api/v1/wallpapers?target=desktop&limit=10"],
   ["GET", "/api/v1/wallpapers/{id}", "使用列表中的 id（作品 slug）和相同的 target，返回作品资料和 assets。未发布或设备不匹配时返回 404。"],
+  ["GET", "/api/v1/wallpapers/{id}/download", "网页保存文件时传 target 和成品的 sha256，返回 url 和 filename。单桶附件地址有效期 10 分钟。"],
   ["POST", "/api/v1/admin/wallpapers", "发布工具专用。使用 Bearer 发布令牌，提交已上传的完整作品清单。同一 slug 会替换全部设备的资源登记。"],
 ] as const;
 
@@ -58,14 +59,14 @@ export default function ApiDocs() {
     <h2>浏览与下载</h2>
     <pre>{`GET /api/v1/wallpapers?target=desktop&q=风&sort=latest&limit=10
 GET /api/v1/wallpapers/{id}?target=desktop`}</pre>
-    <p>使用 thumbnail_url 展示列表。翻页时保持设备、筛选与排序不变，把 next_cursor 传给 cursor，直到返回 null。详情中选择 role 为 image 或 video 的资源下载，核对 size_bytes 和 sha256。preview 和 video_cover 仅用于预览。</p>
+    <p>使用 thumbnail_url 展示列表。翻页时保持设备、筛选与排序不变，把 next_cursor 传给 cursor，直到返回 null。详情中选择 role 为 image 或 video 的资源下载，核对 size_bytes 和 sha256。单桶模式下下载链接 10 分钟有效，过期后重新获取详情。preview 和 video_cover 仅用于预览。</p>
     <h2>网页管理</h2>
     <p>管理接口使用同源 Cookie，与 CLI 发布令牌独立。写请求需匹配 Origin 与 Host，并设置 X-Yunyu-Admin: 1。除二进制上传外，请求体使用 JSON。</p>
     <Routes entries={management} />
     <h2>添加壁纸</h2>
     <ol>
       <li>登录，获取已有分类。需要新建时向管理列表提交下方分类示例。</li>
-      <li>为作品选择唯一的小写 slug。依次上传母版、缩略图及正式成品。请求头中的 id 与 slug 一致。母版 meta 使用 OpenAPI 的 File 字段，分发版使用 Asset 字段并补充 target。每个设备需一张 thumbnail 和至少一份 image 或 video。</li>
+      <li>为作品选择唯一的小写 slug。依次上传母版、缩略图及正式成品。单桶模式下与母版相同的成品只需登记。请求头中的 id 与 slug 一致。母版 meta 使用 OpenAPI 的 File 字段，分发版使用 Asset 字段并补充 target。每个设备需一张 thumbnail 和至少一份 image 或 video。</li>
       <li>创建示例中的摘要为占位值，请替换为本次上传的实际清单。分类须已存在，状态可选 draft 或 published。草稿和下架不撤销已上传的公开文件直链。</li>
     </ol>
     <pre>{`POST /admin/api/library

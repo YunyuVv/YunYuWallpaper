@@ -55,7 +55,7 @@ export const manifest = z.strictObject({
 export type Manifest = z.infer<typeof manifest>;
 
 /** 用受支持的 MIME 类型确定扩展名，避免上传者提供路径。 */
-function extension(type: string) {
+export function extension(type: string) {
   const ext = Object.entries(mediaTypes).find(([, mime]) => mime === type)?.[0];
   if (!ext) throw new Error("文件类型不支持");
   return ext;
@@ -68,14 +68,22 @@ export function originalKey(id: string, original?: Manifest["original"]) {
 }
 
 /** 新图按像素规格及短摘要分发。旧清单和视频原有命名保留，摘要校验始终用完整值。 */
-export function assetKey(id: string, item: Manifest["assets"][number]) {
+export function assetKey(id: string, item: Manifest["assets"][number], original?: Manifest["original"]) {
+  if (process.env.R2_BUCKET && original && (item.role === "image" || item.role === "video") &&
+      item.sha256 === original.sha256 && item.mime_type === original.mime_type && item.size_bytes === original.size_bytes) {
+    return originalKey(id, original);
+  }
   const compact = ["image", "thumbnail", "preview"].includes(item.role) &&
     item.variant === item.width + "x" + item.height;
   const hash = compact ? item.sha256.slice(0, 16) : item.sha256;
-  return `wallpapers/${id}/${item.target}/${item.role}/${item.variant}-${hash}.${extension(item.mime_type)}`;
+  // 单桶只向 CDN 开放两个目录，其他规格始终走签名下载。
+  const prefix = !process.env.R2_BUCKET ? "wallpapers" : item.role === "thumbnail" ? "thumbnails" :
+    ["preview", "video_preview", "video_cover"].includes(item.role) ? "previews" : "downloads";
+  return `${prefix}/${id}/${item.target}/${item.role}/${item.variant}-${hash}.${extension(item.mime_type)}`;
 }
 
 /** 公开路径允许视频用途中的下划线，严格排除母版前缀和路径跳转。 */
 export function isPublicKey(key: string) {
+  if (process.env.R2_BUCKET) return /^(thumbnails|previews)\/[a-z0-9_/-]+\.[a-z0-9]+$/.test(key);
   return /^wallpapers\/[a-z0-9_/-]+\.[a-z0-9]+$/.test(key);
 }
