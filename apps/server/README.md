@@ -4,6 +4,8 @@ Next.js 提供[访客网站](../../docs/产品设计/README.md#访客网站)和[
 
 ## 本地运行
 
+[yunyu-wallpaper-admin](../../docs/API接口/Agent后台管理.md) 可用独立的 `AGENT_ADMIN_TOKEN` 和 `AGENT_ADMIN_SCOPES` 操作图库。默认关闭。配置后在仓库根目录用 `pnpm -s admin stats` 只读检查，网页登录和旧的发布令牌保持独立。
+
 从仓库根目录使用 Node.js 24、pnpm 10.20.0。仅命令行发布需 ffprobe。首次在空白本地环境执行以下命令。如已有数据，先确认并备份自己的本地 Wrangler 状态。
 
 ```sh

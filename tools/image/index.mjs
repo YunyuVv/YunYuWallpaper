@@ -12,7 +12,8 @@ function frame(path, args) {
 }
 
 /** 从原图逐档缩放并铺白透明区域，输出独立目录，拒绝覆盖已有文件。 */
-export async function generate(input, directory, slug, title, category, name, source = "ai", target = "desktop") {
+export async function generate(input, directory, slug, title, category, name, source = "ai", target = "desktop",
+  singleBucket = Boolean(process.env.R2_BUCKET)) {
   const original = resolve(input);
   const output = resolve(directory);
   const info = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-protocol_whitelist", "file",
@@ -24,12 +25,12 @@ export async function generate(input, directory, slug, title, category, name, so
   const header = frame(original, ["-c:v", "wrapped_avframe",
     "-f", "framehash", "pipe:1"]).toString().match(/#dimensions\s+0:\s+(\d+)x(\d+)/);
   if (!header) throw new Error("无法读取图片方向");
-  const specs = imageSpecs(Number(header[1]), Number(header[2]), Boolean(process.env.R2_BUCKET));
+  const specs = imageSpecs(Number(header[1]), Number(header[2]), singleBucket);
   await mkdir(output);
   let dominant_color;
   const assets = [];
   for (const { role, width, height, variant } of specs) {
-    if (process.env.R2_BUCKET && role === "image" && width === +header[1] && height === +header[2]) {
+    if (singleBucket && role === "image" && width === +header[1] && height === +header[2]) {
       assets.push({ target, role, variant, path: relative(output, original) });
       continue;
     }

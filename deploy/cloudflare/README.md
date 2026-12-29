@@ -58,6 +58,10 @@ pnpm --dir apps/server exec wrangler deploy --config ../../localDocs/wrangler.pr
 
 用项目的构建命令确保 OpenAPI 契约复制到 ASSETS。上线检查包含管理员登录、匿名访问拒绝、数据库读取、`/openapi.yaml` 内容、预览缓存、签名下载和过期拒绝。生产禁用模拟桶路由。
 
+## 可选的 Agent 管理入口
+
+[后台管理 CLI](../../docs/API接口/Agent后台管理.md) 需要部署含 `/api/v1/agent/` 的版本。按环境设置独立的 Worker Secrets `AGENT_ADMIN_TOKEN` 和 `AGENT_ADMIN_SCOPES`，后者留空时只读。令牌不写入构建配置或 GitHub 工作流。通过已授权的凭据渠道向 CLI 提供同一令牌。Worker 使用已有的 R2 绑定写入，不给 Agent 发放 R2 密钥。启用后先调用 `pnpm -s admin stats --env prod`，核对目标和权限。撤销时移除令牌。
+
 ## 在 macOS 复制生产后台密码
 
 在已保存生产密码的 Mac 上执行以下命令，从登录钥匙串复制密码，粘贴到正式站点的 `/admin` 登录页。命令不会在终端显示密码。

@@ -1,3 +1,4 @@
+import { agentCommand, agentLibrary, authorizeAgent, requireScope } from "../src/lib/agent.ts";
 import { collectionDetail, directory, home } from "../src/lib/discovery.ts";
 import { createHash } from "node:crypto";
 import { authenticate, checkOrigin, login, sessionCookie } from "../src/lib/session.ts";
@@ -616,4 +617,70 @@ test("单桶只公开缩略图和预览，签名仅指向已发布规格，原�
   assert.ok(archived.items[0].assets.find(a => a.role === "image").url.includes("X-Amz-Signature"));
   await publish(db, { ...work, assets: [work.assets[0], small] });
   assert.equal(db.sql.prepare("SELECT COUNT(*) AS n FROM retired_assets WHERE object_key LIKE 'originals/%'").get().n, 0);
+});
+
+test("Agent 令牌默认关闭，拒绝网页会话、发布令牌和错误权限配置", t => {
+  const previous = { ...process.env };
+  t.after(() => { process.env = previous; });
+  const token = "t".repeat(40);
+  const request = new Request("https://site.test", { headers: { Authorization: "Bearer " + token } });
+  delete process.env.AGENT_ADMIN_TOKEN;
+  delete process.env.AGENT_ADMIN_SCOPES;
+  assert.throws(() => authorizeAgent(request), { status: 503 });
+  process.env.PUBLISH_TOKEN = token;
+  process.env.AGENT_ADMIN_TOKEN = token;
+  assert.throws(() => authorizeAgent(request), { status: 503 });
+  process.env.PUBLISH_TOKEN = "p".repeat(40);
+  assert.throws(() => authorizeAgent(new Request(request.url, { headers: { Cookie: "yunyu=" + token,
+    Authorization: "Bearer " + process.env.PUBLISH_TOKEN } })), { status: 401 });
+  const scopes = authorizeAgent(request);
+  assert.deepEqual([...scopes], ["wallpaper:read"]);
+  assert.throws(() => requireScope(scopes, "wallpaper:write"), { status: 403 });
+  process.env.AGENT_ADMIN_SCOPES = "wallpaper:read,unknown";
+  assert.throws(() => authorizeAgent(request), { status: 503 });
+  process.env.AGENT_ADMIN_SCOPES = "wallpaper:read,wallpaper:write";
+  requireScope(authorizeAgent(request), "wallpaper:write");
+});
+
+test("Agent 只读查询不签名，草稿权限无法上架、改动已公开内容或删图", async t => {
+  const db = fixture(t);
+  const work = { ...item, assets: item.assets.slice(0, 2) };
+  db.upload(work);
+  const read = new Set(["wallpaper:read"]);
+  const write = new Set([...read, "wallpaper:write"]);
+  const publishScopes = new Set([...write, "wallpaper:publish"]);
+  const group = { action: "saveGroup", kind: "categories", id: "nature", name: "自然", order: 1, visible: true };
+  await assert.rejects(agentCommand(db, group, write), { status: 403 });
+  await agentCommand(db, group, new Set([...read, "group:write"]));
+  const create = { action: "create", item: work, tags: [], collections: [], status: "draft" };
+  await assert.rejects(agentCommand(db, create, read), { status: 403 });
+  await assert.rejects(agentCommand(db, { ...create, status: "published" }, write), { status: 403 });
+  await agentCommand(db, create, write);
+  const params = new URLSearchParams({ id: work.slug });
+  const before = await agentLibrary(db, params, read);
+  assert.equal(before.stats.draft, 1);
+  assert.equal(before.items[0].assets.some(a => "url" in a || "object_key" in a), false);
+  assert.equal((await agentLibrary(db, new URLSearchParams({ id: "other" }), read)).matched, 0);
+  const { db_id, updated_at_ms } = before.items[0];
+  const version = { db_id, updated_at_ms };
+  const edit = { action: "edit", id: work.slug, title: "新标题", category: "nature", tags: [], collections: [],
+    source_type: "ai", status: "draft", version };
+  await assert.rejects(agentCommand(db, { ...edit, version: undefined }, write), { status: 400 });
+  await assert.rejects(agentCommand(db, { ...edit, status: "published" }, write), { status: 400 });
+  await assert.rejects(agentCommand(db, { action: "delete", id: work.slug, ...version }, write), { status: 403 });
+  await agentCommand(db, edit, write);
+  await assert.rejects(agentCommand(db, edit, write), { status: 409 });
+  await assert.rejects(changeLibrary(db, { ...edit, title: "过期写入" }), { status: 409 });
+  const current = (await agentLibrary(db, params, read)).items[0];
+  assert.equal(current.title, "新标题");
+  const change = { action: "changeStatus", id: work.slug, status: "published" };
+  await assert.rejects(agentCommand(db, change, publishScopes), { status: 400 });
+  const update = { ...change, version: { db_id, updated_at_ms: current.updated_at_ms } };
+  await assert.rejects(agentCommand(db, update, write), { status: 403 });
+  await agentCommand(db, update, publishScopes);
+  const published = (await agentLibrary(db, params, read)).items[0];
+  await assert.rejects(agentCommand(db, { ...edit, status: "published",
+    version: { db_id, updated_at_ms: published.updated_at_ms } }, write), { status: 403 });
+  await assert.rejects(agentCommand(db, { action: "organize", id: work.slug, db_id,
+    updated_at_ms: published.updated_at_ms, tags: [], collections: [], category: "nature" }, write), { status: 403 });
 });

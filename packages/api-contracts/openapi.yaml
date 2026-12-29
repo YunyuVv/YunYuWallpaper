@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: YunYu Wallpaper API
-  version: 0.2.0
+  version: 0.3.0
 paths:
   /api/v1/health:
     get:
@@ -208,37 +208,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              additionalProperties: false
-              required: [slug, title, category, source_type, original, assets]
-              properties:
-                slug: { $ref: '#/components/schemas/Slug' }
-                title: { type: string, minLength: 1, maxLength: 160 }
-                category:
-                  type: object
-                  additionalProperties: false
-                  required: [slug, name]
-                  properties:
-                    slug: { $ref: '#/components/schemas/Slug' }
-                    name: { type: string, minLength: 1, maxLength: 80 }
-                source_type: { $ref: '#/components/schemas/Source' }
-                description: { type: string, maxLength: 2000 }
-                attribution: { type: string, maxLength: 500 }
-                source_url: { type: string, format: uri, maxLength: 2048 }
-                dominant_color: { type: string, pattern: '^#[a-fA-F0-9]{6}$' }
-                original: { $ref: '#/components/schemas/File' }
-                assets:
-                  type: array
-                  minItems: 2
-                  maxItems: 40
-                  description: 每端一张缩略图和至少一份成品。三个视频字段仅视频和视频预览必传，其他用途省略
-                  items:
-                    allOf:
-                      - $ref: '#/components/schemas/Asset'
-                      - type: object
-                        required: [target]
-                        properties:
-                          target: { $ref: '#/components/schemas/Device' }
+              $ref: '#/components/schemas/Manifest'
       responses:
         '200':
           description: 发布完成
@@ -256,8 +226,97 @@ paths:
         '409': { $ref: '#/components/responses/Error' }
         '415': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
+  /api/v1/agent/library:
+    get:
+      operationId: agentLibrary
+      summary: 按权限查看作品、分组、统计和单桶模式，省略签名链接
+      security: [{ agentToken: [] }]
+      parameters:
+        - { in: query, name: id, schema: { $ref: '#/components/schemas/Slug' } }
+        - { in: query, name: q, schema: { type: string, maxLength: 160 } }
+        - { in: query, name: category, schema: { $ref: '#/components/schemas/Slug' } }
+        - { in: query, name: status, schema: { type: string, enum: [draft, published, archived] } }
+        - { in: query, name: type, schema: { type: string, enum: [image, video] } }
+        - { in: query, name: target, schema: { $ref: '#/components/schemas/Device' } }
+        - { in: query, name: page, schema: { type: integer, minimum: 1, maximum: 100000 } }
+      responses:
+        '200':
+          description: 每页最多 24 件，统计包含所有状态
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, categories, tags, collections, stats, matched, pages, singleBucket, scopes]
+                properties:
+                  items: { type: array, items: { type: object, required: [id, db_id, updated_at_ms, status, assets] } }
+                  categories: { type: array, items: { type: object } }
+                  tags: { type: array, items: { type: object } }
+                  collections: { type: array, items: { type: object } }
+                  stats: { type: object, required: [draft, archived, published, total] }
+                  matched: { type: integer }
+                  pages: { type: integer }
+                  singleBucket: { type: boolean }
+                  scopes: { type: array, items: { type: string } }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: agentCommand
+      summary: 执行单项授权管理命令
+      security: [{ agentToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              description: edit 与 changeStatus 必须传 version。replace、delete 和 organize 在顶层传 db_id 和 updated_at_ms。create 与 replace 传完整 item。字段随 action 严格校验。
+              properties:
+                action: { type: string, enum: [checkImages, create, replace, edit, organize, changeStatus, delete, saveGroup, removeGroup] }
+                id: { $ref: '#/components/schemas/Slug' }
+                item: { $ref: '#/components/schemas/Manifest' }
+                hashes: { type: array, minItems: 1, maxItems: 80, items: { type: string, pattern: '^[a-f0-9]{64}$' } }
+                version:
+                  type: object
+                  required: [db_id, updated_at_ms]
+                  properties:
+                    db_id: { type: integer, minimum: 1 }
+                    updated_at_ms: { type: integer, minimum: 0 }
+                db_id: { type: integer, minimum: 1 }
+                updated_at_ms: { type: integer, minimum: 0 }
+                status: { type: string, enum: [draft, published, archived] }
+                tags: { type: array, items: { $ref: '#/components/schemas/Slug' } }
+                collections: { type: array, items: { $ref: '#/components/schemas/Slug' } }
+                category: { $ref: '#/components/schemas/Slug' }
+                kind: { type: string, enum: [categories, tags, collections] }
+            example: { action: changeStatus, id: summer-breeze, status: published, version: { db_id: 1, updated_at_ms: 1798477144156 } }
+      responses:
+        '200': { description: 操作结果或查重匹配列表 }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/agent/upload:
+    put:
+      operationId: agentUpload
+      summary: 上传单个原件或成品，按摘要校验，最多 32 MiB
+      security: [{ agentToken: [] }]
+      parameters:
+        - in: header
+          name: X-Yunyu-File
+          required: true
+          description: 序列化的 JSON，含作品 slug 字段 id 与文件字段 meta（File 或带 target 的 Asset）
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          '*/*':
+            schema: { type: string, format: binary }
+      responses:
+        '200': { description: 文件已存储或已复用 }
+        default: { $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
+    agentToken:
+      type: http
+      scheme: bearer
+      description: 独立的 Agent 管理令牌，未配置时入口关闭
     publishToken:
       type: http
       scheme: bearer
@@ -288,6 +347,38 @@ components:
               error: { type: string }
               field: { type: string }
   schemas:
+    Manifest:
+      type: object
+      additionalProperties: false
+      required: [slug, title, category, source_type, original, assets]
+      properties:
+        slug: { $ref: '#/components/schemas/Slug' }
+        title: { type: string, minLength: 1, maxLength: 160 }
+        category:
+          type: object
+          additionalProperties: false
+          required: [slug, name]
+          properties:
+            slug: { $ref: '#/components/schemas/Slug' }
+            name: { type: string, minLength: 1, maxLength: 80 }
+        source_type: { $ref: '#/components/schemas/Source' }
+        description: { type: string, maxLength: 2000 }
+        attribution: { type: string, maxLength: 500 }
+        source_url: { type: string, format: uri, maxLength: 2048 }
+        dominant_color: { type: string, pattern: '^#[a-fA-F0-9]{6}$' }
+        original: { $ref: '#/components/schemas/File' }
+        assets:
+          type: array
+          minItems: 2
+          maxItems: 40
+          description: 每端一张缩略图和至少一份成品。三个视频字段仅视频和视频预览必传，其他用途省略
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Asset'
+              - type: object
+                required: [target]
+                properties:
+                  target: { $ref: '#/components/schemas/Device' }
     Slug:
       type: string
       maxLength: 80

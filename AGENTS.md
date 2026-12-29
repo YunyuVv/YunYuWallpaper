@@ -13,6 +13,7 @@
 - `apps/macos/` 是现有 SwiftUI 客户端，修改前阅读[macOS 指南](apps/macos/AGENTS.md)。保持旧版本使用的 `version/version.json` 地址不变。
 - `apps/server/` 是 Next.js 服务。Windows、iOS、Android 分别位于 `apps/windows/`、`apps/ios/`、`apps/android/`，按实际开发需要初始化平台工程。
 - `packages/` 保存接口契约和共享实现，`tools/` 放命令行入口。依赖本地文件系统或原生编解码器的任务在本地或容器执行，避免被 Workers 路由导入。
+- 操作云屿图库时先读项目级 [yunyu-wallpaper-admin](.agents/skills/yunyu-wallpaper-admin/SKILL.md) 与[管理手册](docs/API接口/Agent后台管理.md)。从根目录用 `pnpm -s admin`，默认本地、写命令默认预演。核对环境与授权后再执行，禁止在对话或 Git 中记录令牌。修改管理命令时同步检查 Skill、API 契约和 `node --test tools/admin/admin.test.mjs`。
 - `assets/` 管理品牌设计源文件。生成壁纸后按[壁纸生产与归档规范](docs/知识库/壁纸生产/壁纸生产流程与模型选择.md)将全部候选与实际成品放进本地 `壁纸素材/` 并维护目录内的 `README.md` 索引。该目录由 Git 忽略，不提交或打入应用和服务镜像。
 
 ## 3. 开发与验证

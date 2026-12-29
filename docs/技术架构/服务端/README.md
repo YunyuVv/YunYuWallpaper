@@ -18,6 +18,8 @@
 | [批量上传](../../../apps/server/src/app/admin/batch-upload.tsx) 与 [批量管理](../../../apps/server/src/app/admin/batch-manage.tsx) | 前者管理当前会话的文件队列、逐项重试和进度，后者基于当前分页快照发送增量操作。[batch.css](../../../apps/server/src/app/admin/batch.css) 管理两种弹窗和窄屏布局 |
 | [src/app/admin/database/](../../../apps/server/src/app/admin/database/page.tsx) | 独立的只读表浏览页，与图库共用[登录表单](../../../apps/server/src/app/admin/login.tsx)和会话。经[数据库路由](../../../apps/server/src/app/admin/api/database/route.ts)调用[表查询](../../../apps/server/src/lib/table-browser.ts)，不依赖分发域名或存储桶 |
 | [src/app/admin/api/](../../../apps/server/src/app/admin/api/) | 除只读数据库路由外，`session`、`upload`、`library` 分别调用 [session.ts](../../../apps/server/src/lib/session.ts)、[upload.ts](../../../apps/server/src/lib/upload.ts)、[admin.ts](../../../apps/server/src/lib/admin.ts) |
+| [src/app/api/v1/agent/](../../../apps/server/src/app/api/v1/agent/) | [独立令牌和授权](../../../apps/server/src/lib/agent.ts)，不修改管理员会话。读操作跳过签名，管理命令复用 [admin.ts](../../../apps/server/src/lib/admin.ts)，文件写入由 [store-upload.ts](../../../apps/server/src/lib/store-upload.ts) 和网页共用 |
+| [tools/admin](../../../tools/admin/) | `index.mjs` 解析参数并顺序执行，`client.mjs` 隔离环境和凭据，`commands.mjs` 管理资料与分组，`upload.mjs` 调用本机 FFmpeg 生成临时规格。仅 CLI 引用服务端的校验结构，Workers 不导入本地工具。见[命令与测试](../../API接口/Agent后台管理.md) |
 | [src/app/api/v1/](../../../apps/server/src/app/api/v1/) | 公开列表、详情、健康检查、可信工具发布和开发期模拟桶读取。[http.ts](../../../apps/server/src/lib/http.ts) 统一响应、分发域名和 CLI 鉴权 |
 | [src/lib/discovery.ts](../../../apps/server/src/lib/discovery.ts) | 分类、专题、专题分页和首页聚合。复用公开作品投影与分发地址校验 |
 | [src/lib/manifest.ts](../../../apps/server/src/lib/manifest.ts) 与 [catalog.ts](../../../apps/server/src/lib/catalog.ts) | 前者定义作品清单、分发规格和对象键，后者负责发布事务、公开查询、分页和 URL 生成 |

@@ -14,6 +14,8 @@
 | `GET /api/v1/wallpapers` | 分页查询可用作品 | 必传 `target`，可选 `category`、`q`、`sort`、`limit`、`cursor` |
 | `GET /api/v1/wallpapers/{id}` | 返回当前设备的公开资源和摘要 | 传列表返回的 `id` 与相同的 `target` |
 | `GET /api/v1/wallpapers/{id}/download` | 按成品摘要生成浏览器保存链接 | 必传 `target` 和该设备成品的 `sha256` |
+| `GET/POST /api/v1/agent/library` | 查询、查重、管理作品与分组 | [Agent 独立令牌与操作权限](Agent后台管理.md) |
+| `PUT /api/v1/agent/upload` | 每次校验并上传一个文件 | Agent 读取和写入权限，单份最大 32 MiB |
 | `POST /api/v1/admin/wallpapers` | 核验已上传的对象并发布完整清单 | 可信发布端使用 Bearer 令牌，客户端不持有该令牌 |
 
 设备参数可取 `desktop`、`phone` 或 `tablet`。列表默认每页 20 条，最多 50 条。将 `next_cursor` 作为下一页的 `cursor`，保持设备、筛选和排序不变，直到返回 `null`。更换条件时从第一页开始，游标不要跨接口混用。

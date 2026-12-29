@@ -1,0 +1,4 @@
+interface:
+  display_name: "云屿壁纸后台管理"
+  short_description: "通过项目 CLI 查询、整理和发布云屿壁纸，批量上传与查重"
+  default_prompt: "使用 $yunyu-wallpaper-admin 查看图库状态，并按要求预演或执行管理操作。"

@@ -13,6 +13,7 @@
 | [Windows](apps/windows/) · [iOS](apps/ios/) · [Android](apps/android/) | 各平台原生客户端 | 预留目录，尚未初始化平台工程 |
 | [packages/api-contracts](packages/api-contracts/openapi.yaml) | 多端接口定义 | OpenAPI 图库与发布契约 |
 | [apple-core](packages/apple-core/) · [media-processing](packages/media-processing/) · [storage](packages/storage/) | Apple 公共逻辑、媒体处理与存储 | 共享静态图规格与主色采样，其他模块预留 |
+| [tools/admin](tools/admin/) | [yunyu-wallpaper-admin](.agents/skills/yunyu-wallpaper-admin/SKILL.md) | [Agent 后台管理](docs/API接口/Agent后台管理.md)，从根目录运行 `pnpm -s admin --help` |
 | [tools](tools/) | [图片](tools/image/) · [视频](tools/video/) · [生图](tools/generate/) · [发布](tools/publish/) | 静态图多尺寸生成、作品检查、R2 发布和本地旧文件清理 |
 | [deploy](deploy/README.md) | [1Panel](deploy/1panel/README.md) · [Docker](deploy/docker/) · [Cloudflare Workers](deploy/cloudflare/) | 镜像发布、编排、验证及客户端安装 |
 

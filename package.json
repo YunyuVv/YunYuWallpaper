@@ -6,6 +6,8 @@
     "node": ">=22.14.0"
   },
   "scripts": {
+    "yunyu-wallpaper-admin": "node tools/admin/index.mjs",
+    "admin": "node tools/admin/index.mjs",
     "dev:server": "pnpm --filter @wallpaper/server dev",
     "test:server": "pnpm --filter @wallpaper/server test",
     "build:server": "pnpm --filter @wallpaper/server build",

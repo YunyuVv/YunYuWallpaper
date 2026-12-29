@@ -8,14 +8,14 @@ const status = z.enum(["draft", "published", "archived"]);
 const links = { tags: z.array(slug).max(20), collections: z.array(slug).max(20) };
 const version = { db_id: z.int().positive(), updated_at_ms: z.int().nonnegative() };
 const organize = z.strictObject({ action: z.literal("organize"), id: slug, ...version, ...links, category: slug.optional() });
-const mutation = z.discriminatedUnion("action", [
+export const mutation = z.discriminatedUnion("action", [
   organize,
   z.strictObject({ action: z.literal("checkImages"), hashes: z.array(z.string().regex(/^[a-f0-9]{64}$/)).min(1).max(80) }),
   z.strictObject({ action: z.literal("changeStatus"), id: slug, status: z.enum(["published", "archived"]), version: z.strictObject(version).optional() }),
   z.strictObject({ action: z.literal("create"), item: manifest, status: z.enum(["published", "draft"]), ...links }),
   z.strictObject({ action: z.literal("replace"), item: manifest, status, ...links, ...version }),
   z.strictObject({ action: z.literal("delete"), id: slug, ...version }),
-  z.strictObject({ action: z.literal("edit"), id: slug, status, ...links,
+  z.strictObject({ action: z.literal("edit"), id: slug, version: z.strictObject(version).optional(), status, ...links,
     title: manifest.shape.title, category: slug, description: manifest.shape.description,
     source_type: manifest.shape.source_type, attribution: manifest.shape.attribution, source_url: manifest.shape.source_url }),
   z.strictObject({ action: z.literal("saveGroup"), kind: kinds, id: slug, createOnly: z.boolean().optional(), name: manifest.shape.category.shape.name,
@@ -154,11 +154,20 @@ export async function changeLibrary(db: CatalogStore, raw: unknown) {
       replace: { db_id: data.db_id, updated_at_ms: data.updated_at_ms } });
     if (isNew) return publish(db, data.item, { status: data.status, relations: sync });
     const now = Date.now();
-    await db.batch([[`UPDATE wallpapers SET title=?,category_id=(SELECT id FROM categories WHERE slug=?),
+    // Agent 编辑在同一事务内检查版本，冲突时触发非空约束并回滚关联写入。
+    const title = data.version ? "CASE WHEN id=? AND updated_at_ms=? THEN ? ELSE NULL END" : "?";
+    try {
+      await db.batch([[`UPDATE wallpapers SET title=${title},category_id=(SELECT id FROM categories WHERE slug=?),
       description=?,source_type=?,attribution=?,source_url=?,status=?,updated_at_ms=CASE WHEN updated_at_ms>=? THEN updated_at_ms+1 ELSE ? END,
       published_at_ms=COALESCE(published_at_ms,?) WHERE slug=?`,
+      ...(data.version ? [data.version.db_id, data.version.updated_at_ms] : []),
       data.title, category, data.description ?? null, data.source_type, data.attribution ?? null,
       data.source_url ?? null, data.status, now, now, data.status === "published" ? now : null, id], ...sync]);
+    } catch (error) {
+      if (data.version && error instanceof Error && /not[- ]null constraint/i.test(error.message + " " + String(error.cause)))
+        throw new ApiError(409, "作品或分组已变化，请刷新");
+      throw error;
+    }
     return { id, status: data.status };
   }
   const { kind, id } = data;
@@ -203,11 +212,12 @@ export type Work = { db_id: number; id: string; title: string; category: string;
   source_url: string | null; status: z.infer<typeof status>; tags: string[]; collections: string[]; assets: Media[] };
 
 /** 只有已验证的枚举值用于表名，搜索文字及分页参数均独立绑定。 */
-export async function library(db: CatalogStore, params: URLSearchParams, base: string) {
-  const filters = z.strictObject({ status: status.optional(), q: z.string().max(160).optional(),
+export async function library(db: CatalogStore, params: URLSearchParams, base: string | null) {
+  const filters = z.strictObject({ id: slug.optional(), status: status.optional(), q: z.string().max(160).optional(),
     type: z.enum(["image", "video"]).optional(), target: target.optional(),
     category: slug.optional(), page: z.coerce.number().int().min(1).max(100000).default(1) }).parse(Object.fromEntries(params));
   const query: Statement = [" FROM wallpapers w JOIN categories c ON w.category_id=c.id WHERE 1=1"];
+  if (filters.id) { query[0] += " AND w.slug=?"; query.push(filters.id); }
   // #编号走主键等值查询，普通数字仍可作为壁纸标题搜索。
   if (filters.q && /^#[1-9]\d*$/.test(filters.q)) {
     query[0] += " AND w.id=?";
@@ -265,13 +275,13 @@ export async function library(db: CatalogStore, params: URLSearchParams, base: s
     ]);
     for (const {wallpaper_id, object_key, ...a} of assets) {
       works.get(Number(wallpaper_id))!.assets.push({ ...a, size_bytes: Number(a.size_bytes),
-        duration_ms: Number(a.duration_ms) || undefined, url: await assetUrl(base, object_key, a.role) });
+        duration_ms: Number(a.duration_ms) || undefined, url: base ? await assetUrl(base, object_key, a.role) : "" });
     }
     for (const row of tagRows) works.get(Number(row.wallpaper_id))!.tags.push(row.tag_id);
     for (const row of memberships) works.get(Number(row.wallpaper_id))!.collections.push(row.collection_id);
   }
   return { items: [...works.values()], categories, tags, collections, stats, matched: Number(matched.n),
-    pages: Math.ceil(Number(matched.n) / size), media: base, singleBucket: Boolean(process.env.R2_BUCKET),
+    pages: Math.ceil(Number(matched.n) / size), media: base ?? "", singleBucket: Boolean(process.env.R2_BUCKET),
     database: process.env.DATABASE_URL ? "PostgreSQL" : process.env.NODE_ENV === "development" ? "本地 SQLite（D1 模拟）" : "Cloudflare D1" };
 }
 

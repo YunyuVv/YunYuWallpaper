@@ -12,6 +12,9 @@ const endpoints = [
   ["GET", "/api/v1/wallpapers", "必传 target，可选 category、q（标题、标识、分类或标签）、sort（latest 或 oldest）、limit（1–50）和 cursor。", "/api/v1/wallpapers?target=desktop&limit=10"],
   ["GET", "/api/v1/wallpapers/{id}", "使用列表中的 id（作品 slug）和相同的 target，返回作品资料和 assets。未发布或设备不匹配时返回 404。"],
   ["GET", "/api/v1/wallpapers/{id}/download", "网页保存文件时传 target 和成品的 sha256，返回 url 和 filename。单桶附件地址有效期 10 分钟。"],
+  ["GET", "/api/v1/agent/library", "独立 Agent 令牌。查询作品、分组、统计和权限，支持 id 精确查找，不返回下载地址。"],
+  ["POST", "/api/v1/agent/library", "按令牌权限查重、整理、编辑或上下架。修改作品必须提交当前版本。"],
+  ["PUT", "/api/v1/agent/upload", "需要 wallpaper:write。文件及元数据格式与网页上传一致，每份最多 32 MiB。"],
   ["POST", "/api/v1/admin/wallpapers", "发布工具专用。使用 Bearer 发布令牌，提交已上传的完整作品清单。同一 slug 会替换全部设备的资源登记。"],
 ] as const;
 
