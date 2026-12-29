@@ -2,7 +2,7 @@
 
 简体中文系统显示「云屿壁纸」，英文系统显示「YunYu Wallpaper」。应用文件为 `YunYuWallpaper.app`，安装包按应用版本生成 `YunYuWallpaper-<版本号>.dmg`。升级时请先退出 `wallpaper.app`，新旧文件名不同，拖入应用程序目录不会自动覆盖旧文件。
 
-Debug 和 Release 都使用 `com.biliww.yunyuwallpaper`。两个构建共享 `~/Library/Application Support/YunYuWallpaper/`，首次启动从空库开始。旧测试版的偏好和素材不自动迁入。详见[安装和数据目录](../../docs/部署运维/macOS安装与更新.md)。
+Debug 和 Release 都使用 `com.biliww.yunyuwallpaper`。两个构建共享 `~/Library/Application Support/YunYuWallpaper/`，首次启动从空库开始。旧测试版的偏好和素材不自动迁入。详见[安装和数据目录](../../deploy/macos/README.md)。
 
 在 Xcode 中打开 [wallpaper.xcodeproj](wallpaper.xcodeproj)，选择 `wallpaper` scheme 和 My Mac。SwiftUI 入口在 [wallpaperApp.swift](wallpaper/wallpaperApp.swift)。
 

@@ -2,7 +2,7 @@
 
 云屿壁纸支持图片和视频壁纸、多屏独立设置、自动切换与季节装饰。macOS 客户端使用 SwiftUI，图库服务使用 Next.js。各客户端独立构建，服务端使用 pnpm 工作区。仅开发 macOS 时无需安装 Node.js。
 
-[文档导航](docs/README.md) · [产品设计](docs/产品设计/README.md) · [技术架构](docs/技术架构/README.md) · [接口](docs/API接口/README.md) · [部署运维](docs/部署运维/README.md) · [知识库](docs/知识库/README.md)
+[文档导航](docs/README.md) · [产品设计](docs/产品设计/README.md) · [技术架构](docs/技术架构/README.md) · [接口](docs/API接口/README.md) · [部署运维](deploy/README.md) · [知识库](docs/知识库/README.md)
 
 ## 开发入口
 
@@ -14,7 +14,7 @@
 | [packages/api-contracts](packages/api-contracts/openapi.yaml) | 多端接口定义 | OpenAPI 图库与发布契约 |
 | [apple-core](packages/apple-core/) · [media-processing](packages/media-processing/) · [storage](packages/storage/) | Apple 公共逻辑、媒体处理与存储 | 共享静态图规格与主色采样，其他模块预留 |
 | [tools](tools/) | [图片](tools/image/) · [视频](tools/video/) · [生图](tools/generate/) · [发布](tools/publish/) | 静态图多尺寸生成、作品检查、R2 发布和本地旧文件清理 |
-| [deploy](deploy/) | [Docker](deploy/docker/) · [Cloudflare Workers](deploy/cloudflare/) | 构建配置与本地验证方法 |
+| [deploy](deploy/README.md) | [1Panel](deploy/1panel/README.md) · [Docker](deploy/docker/) · [Cloudflare Workers](deploy/cloudflare/) | 镜像发布、编排、验证及客户端安装 |
 
 ### macOS
 
@@ -22,7 +22,7 @@
 open apps/macos/wallpaper.xcodeproj
 ```
 
-在 Xcode 选择 `wallpaper` scheme 和 My Mac，构建产物为 `YunYuWallpaper.app`。Bundle ID 为 `com.biliww.yunyuwallpaper`，旧测试版数据不自动迁入，详见[安装与更新](docs/部署运维/macOS安装与更新.md)。命令行构建及各项检查见 [macOS 开发指南](apps/macos/AGENTS.md)，其中命令从 `apps/macos/` 执行。
+在 Xcode 选择 `wallpaper` scheme 和 My Mac，构建产物为 `YunYuWallpaper.app`。Bundle ID 为 `com.biliww.yunyuwallpaper`，旧测试版数据不自动迁入，详见[安装与更新](deploy/macos/README.md)。命令行构建及各项检查见 [macOS 开发指南](apps/macos/AGENTS.md)，其中命令从 `apps/macos/` 执行。
 
 ### Next.js
 

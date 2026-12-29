@@ -14,7 +14,7 @@ macOS 客户端已有本地壁纸和在线素材浏览功能。Next.js 图库服
 | 查找代码或定位数据流 | [技术架构](技术架构/README.md) · [macOS 源码地图](技术架构/macOS/README.md) · [后台与图库读写流程](技术架构/服务端/README.md) |
 | 接入列表、详情或发布接口 | [API 接口](API接口/README.md) · [OpenAPI 契约](../packages/api-contracts/openapi.yaml) · [本机在线文档](http://localhost:16666/admin/api-docs) |
 | 制作和发布壁纸 | [管理后台](产品设计/管理后台/README.md) · [生产流程与选型](知识库/壁纸生产/壁纸生产流程与模型选择.md) · [发布工具](../tools/publish/README.md) |
-| 安装应用或配置服务 | [macOS 安装与更新](部署运维/macOS安装与更新.md) · [部署运维](部署运维/README.md) |
+| 安装应用或配置服务 | [macOS 安装与更新](../deploy/macos/README.md) · [部署运维](../deploy/README.md) |
 | 排查故障或查验证记录 | [知识库](知识库/README.md) |
 | 查阅计划和早期方案 | [开发计划](开发计划/README.md) · [历史归档](历史归档/README.md) |
 

@@ -9,7 +9,7 @@
 ## 更新来源
 
 - [AppBrand](../../apps/macos/wallpaper/Models/AppBrand.swift)提供默认的 [JSON 版本清单](../../version/version.json)。同一 Bundle ID 内已保存的更新地址保持不变，可从「设置 → 更新 → 高级选项」查看。
-- [UpdateService](../../apps/macos/wallpaper/Services/UpdateService.swift)检查版本并下载更新包，下载后可在 Finder 中查看。安装由用户完成。早期 Sparkle 与静默替换方案见[历史归档](../历史归档/README.md)。
+- [UpdateService](../../apps/macos/wallpaper/Services/UpdateService.swift)检查版本并下载更新包，下载后可在 Finder 中查看。安装由用户完成。早期 Sparkle 与静默替换方案见[历史归档](../../docs/历史归档/README.md)。
 - [工程配置](../../apps/macos/wallpaper.xcodeproj/project.pbxproj)中的 `MARKETING_VERSION` 对应清单的 `version`，`CURRENT_PROJECT_VERSION` 对应正整数 `build`。Debug 和 Release 保持一致。同版本补发时提高构建号。发布前在 `apps/macos/` 按[构建指南](../../apps/macos/AGENTS.md)构建并运行 `bash scripts/check-updates.sh`，核对应用包和仓库清单输出。
 - [主工作流](../../.github/workflows/build-dmg.yml)与[备用工作流](../../.github/workflows/build-dmg-back.yml)从构建后的应用读取版本号。更新清单前核对实际 Release 的版本、文件名、下载地址和文件元数据。旧版下载链接指向原仓库已发布的文件，不能只按新品牌批量替换。
 - [本地构建](../../apps/macos/README.md)使用无签名配置。构建成功和 DMG 完整性检查不能替代分发签名、公证及安装验证。
@@ -18,4 +18,4 @@
 
 当前 Bundle ID 为 `com.biliww.yunyuwallpaper`。启动前退出仍在运行的旧版本。即使文件同名，使用旧标识 `com.biliww.wallpaper` 的测试版与当前版本也分别保存偏好与数据。新版首次启动时使用空素材库，按需重新导入素材、添加收藏和配置规则。使用开机自启或窗口跟随时，检查新应用的登录项与辅助功能权限。
 
-在「设置 → 性能 → 监控与诊断」核对[应用数据路径](../技术架构/macOS/README.md#应用标识与数据目录)。数据库应为 `~/Library/Application Support/YunYuWallpaper/default.store`。首次启动不会读取旧沙盒或用户级 `Application Support/default.store`。不要按通用文件名删除数据库。清理旧版前先确认实际归属，保护外部文件，检查各屏幕和桌面空间是否仍引用旧素材或季节合成图。
+在「设置 → 性能 → 监控与诊断」核对[应用数据路径](../../docs/技术架构/macOS/README.md#应用标识与数据目录)。数据库应为 `~/Library/Application Support/YunYuWallpaper/default.store`。首次启动不会读取旧沙盒或用户级 `Application Support/default.store`。不要按通用文件名删除数据库。清理旧版前先确认实际归属，保护外部文件，检查各屏幕和桌面空间是否仍引用旧素材或季节合成图。

@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | macOS | Swift 6、SwiftUI 与 AppKit 管理界面和桌面窗口，SwiftData 保存本地数据，AVFoundation 处理视频 | [源码地图](macOS/README.md) · [构建与专项检查](../../apps/macos/AGENTS.md) |
 | 管理后台 | Next.js App Router、React、TypeScript 和 CSS。浏览器用 Canvas 和 Mediabunny 处理媒体，服务端无需安装转码程序 | [后台与服务端源码地图](服务端/README.md) · [操作流程](../产品设计/管理后台/README.md) |
-| 图库 API | Next.js 路由共用校验和业务逻辑。Workers 使用 D1 和 R2 绑定，Node 容器使用 PostgreSQL 和 R2 S3 接口 | [本地启动与检查](../../apps/server/README.md) · [环境配置](../部署运维/README.md) |
+| 图库 API | Next.js 路由共用校验和业务逻辑。Workers 使用 D1 和 R2 绑定，Node 容器使用 PostgreSQL 和 R2 S3 接口 | [本地启动与检查](../../apps/server/README.md) · [环境配置](../../deploy/README.md) |
 | 命令行发布 | Node.js 与本机 FFmpeg 生成图片，ffprobe 检查成品，支持一次登记多设备规格。工具直接上传文件，再调用服务端登记清单 | [发布说明](../../tools/publish/README.md) · [清单示例](../../tools/publish/example.json) |
 
 [根依赖清单](../../package.json)定义 pnpm 版本与服务端命令，[工作区配置](../../pnpm-workspace.yaml)覆盖 `apps/server`、`packages/*` 和 `tools/*`。实际安装版本见[锁文件](../../pnpm-lock.yaml)。macOS 使用独立 Xcode 工程。
@@ -24,17 +24,18 @@
 | [packages/apple-core/](../../packages/apple-core/)、[media-processing/](../../packages/media-processing/)、[storage/](../../packages/storage/) | media-processing 提供[静态图规格与采色](../../packages/media-processing/image.mjs)，其余预留。存储客户端和清单校验仍在服务端源码中 |
 | [tools/publish/](../../tools/publish/) | 发布命令与本机旧文件清理。[image/](../../tools/image/) 提供图片处理，[video/](../../tools/video/) 和 [generate/](../../tools/generate/) 仅预留入口 |
 | [assets/](../../assets/) 与 本地 `壁纸素材/` | 品牌设计源文件纳入 Git，壁纸候选图、成品和素材索引仅在本地保存。归档不会自动发布到图库，应用与服务仅打包自身需要的资源 |
-| [deploy/](../../deploy/) | [Docker](../../deploy/docker/README.md) 与 [Cloudflare](../../deploy/cloudflare/README.md) 运行指引。镜像和 Worker 构建入口在服务端工程 |
-| [.github/workflows/](../../.github/workflows/) 与 [version/](../../version/version.json) | macOS 安装包工作流与客户端更新清单，保留旧版本读取的路径 |
+| [deploy/](../../deploy/) | [Docker](../../deploy/docker/README.md)、[1Panel](../../deploy/1panel/README.md) 与 [Cloudflare](../../deploy/cloudflare/README.md) 运行指引。镜像和 Worker 构建入口在服务端工程 |
+| [.github/workflows/](../../.github/workflows/) 与 [version/](../../version/version.json) | [API 镜像发布](../../.github/workflows/api-image.yml)、macOS 安装包工作流与客户端更新清单，保留旧版本读取的路径 |
 | [docs/](../README.md) | 当前架构、产品行为、接口、运维、开发计划与验证记录，维护要求见[仓库规范](../../AGENTS.md) |
+| 本地 `localDocs/` | 仅在本机暂存账号资源清单等私有资料，由 Git 忽略，不随仓库分发 |
 
 ## 关键数据流
 
 - **本地使用**　导入文件后，macOS 记录素材信息与访问授权。用户选择或规则触发后，图片交给系统桌面，视频由逐屏播放器管理。Bing 和 Pexels 有各自的在线请求入口。
 - **macOS 在线浏览**　进入「云屿图库」后优先读取桌面首页缓存，过期时异步刷新。在线收藏保存在本机 SwiftData 中，无需下载成品。用户可按需浏览精选、分类、专题及搜索结果，查看详情后由用户选择成品。图片按目标屏幕推荐规格，通过大小与 SHA-256 校验后导入本地素材库，可单独保存或直接设置。服务端下架不会删除本地副本。
 - **网页发布**　管理员在浏览器生成衍生文件，确认后通过会话鉴权逐个上传，服务端写入 R2、核对对象、提交草稿或发布记录。批量上传逐张查重和登记，批量整理按作品版本提交，单件失败不影响其他已保存作品。网页编辑保留已有的其他设备资源。
-- **命令行发布**　发布工具准备完整清单，直接写入双桶，使用发布令牌请求登记。相同作品再次发布会替换全部资源登记。
-- **公开读取**　调用方按设备请求首页、分类、专题、搜索列表和作品详情，服务端查询可见作品并返回公开资源 URL。文件由公开桶分发，私有母版不进入响应。下架会改变目录可见性，已发出的文件直链仍可能有效。
+- **命令行发布**　发布工具准备完整清单，按部署配置写入 R2，使用发布令牌请求登记。相同作品再次发布会替换全部资源登记。
+- **公开读取**　调用方按设备请求首页、分类、专题、搜索列表和作品详情，服务端查询可见作品并返回展示地址。线上单桶由 CDN 分发缩略图与预览图，详情为已登记的成品签发 10 分钟 R2 GET 链接，原尺寸复用母版。下架后公开接口停止签发，已发签名到期失效。预览地址仍公开。本机双桶使用开发直链。
 
 ## 接手时核对
 

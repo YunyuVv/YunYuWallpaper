@@ -4,6 +4,9 @@
 # 本地壁纸候选、成品和素材索引
 /壁纸素材/
 
+# 本机私有资料和临时清单
+/localDocs/
+
 # Xcode
 # Build products
 build/

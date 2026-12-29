@@ -10,7 +10,7 @@
 | --- | --- |
 | [src/app/admin/page.tsx](../../../apps/server/src/app/admin/page.tsx) | 登录、分区导航、概览、查询状态、分组和设置。[shared.tsx](../../../apps/server/src/app/admin/shared.tsx) 管理页面请求、弹窗和浏览器偏好，[admin.css](../../../apps/server/src/app/admin/admin.css) 管理样式 |
 | [src/app/admin/catalog.tsx](../../../apps/server/src/app/admin/catalog.tsx) | 壁纸管理的看图、网格、列表、组合筛选及翻页。概览复用网格。看图模式按当前规格展示静态预览和配色，同页缩略图用作品 ID 关联选择。打开大图才加载分发成品或播放视频 |
-| [src/app/admin/api-docs/](../../../apps/server/src/app/admin/api-docs/page.tsx) | 后台设置页提供接口说明和请求示例。[契约路由](../../../apps/server/src/app/openapi.yaml/route.ts)构建时从共享 OpenAPI 生成静态 `/openapi.yaml`，不依赖线上仓库 |
+| [src/app/admin/api-docs/](../../../apps/server/src/app/admin/api-docs/page.tsx) | 后台设置页提供接口说明和请求示例。[契约路由](../../../apps/server/src/app/openapi.yaml/route.ts)构建时从共享 OpenAPI 生成静态 `/openapi.yaml`，Workers 构建由[静态资源脚本](../../../apps/server/scripts/cloudflare-assets.mjs)将契约复制进 ASSETS，运行时不读仓库 |
 | [src/app/admin/editor.tsx](../../../apps/server/src/app/admin/editor.tsx) | 作品与分组表单、预览、保存顺序。[media.ts](../../../apps/server/src/app/admin/media.ts) 只在浏览器处理文件 |
 | [批量上传](../../../apps/server/src/app/admin/batch-upload.tsx) 与 [批量管理](../../../apps/server/src/app/admin/batch-manage.tsx) | 前者管理当前会话的文件队列、逐项重试和进度，后者基于当前分页快照发送增量操作。[batch.css](../../../apps/server/src/app/admin/batch.css) 管理两种弹窗和窄屏布局 |
 | [src/app/admin/database/](../../../apps/server/src/app/admin/database/page.tsx) | 独立的只读表浏览页，与图库共用[登录表单](../../../apps/server/src/app/admin/login.tsx)和会话。经[数据库路由](../../../apps/server/src/app/admin/api/database/route.ts)调用[表查询](../../../apps/server/src/lib/table-browser.ts)，不依赖分发域名或存储桶 |
@@ -24,19 +24,19 @@
 
 ## 运行环境
 
-[数据库入口](../../../apps/server/src/lib/database.ts)按 `DATABASE_URL` 选择驱动。业务查询使用绑定参数，PostgreSQL 适配层转换占位符。数据库只登记作品、文件元数据及对象键，文件字节进入独立的 R2 私有桶与公开桶。
+[数据库入口](../../../apps/server/src/lib/database.ts)按 `DATABASE_URL` 选择驱动。业务查询使用绑定参数，PostgreSQL 适配层转换占位符。数据库只登记作品、文件元数据及对象键，文件字节进入 R2。由 `R2_BUCKET` 选择线上单桶布局，未配置时保留原双桶布局，切换模式不会搬迁已有对象。
 
 | 环境 | 数据库与存储 | 配置入口 |
 | --- | --- | --- |
 | 本地 Next.js 开发 | 未设置 `DATABASE_URL` 时使用 Wrangler 模拟 D1 和双桶。SQLite 与本地文件固定保存在服务目录的 `.wrangler/state/v3/`，迁移、服务与 CLI 共用[本地状态](../../../apps/server/db/README.md) | [next.config.ts](../../../apps/server/next.config.ts) · [配置样例](../../../apps/server/.env.example) |
-| Cloudflare Workers | OpenNext 构建，使用 `DB`、`ORIGINALS`、`PUBLIC_MEDIA` 原生绑定，勿设置 `DATABASE_URL` | [OpenNext](../../../apps/server/open-next.config.ts) · [Wrangler](../../../apps/server/wrangler.jsonc) |
-| Node standalone / Docker | 设置 `DATABASE_URL` 连接 PostgreSQL，使用 postgres 驱动和 aws4fetch 签名访问 R2。本机启动脚本与 Docker 构建分别补齐静态资源 | [启动脚本](../../../apps/server/scripts/start.mjs) · [Dockerfile](../../../apps/server/Dockerfile) · [Compose](../../../deploy/docker/compose.yaml) |
+| Cloudflare Workers | OpenNext 构建，生产使用 `DB`、`MEDIA` 原生绑定，aws4fetch 仅为成品签名，勿设置 `DATABASE_URL`。全局 `cf` 管理平台资源，不参与应用构建 | [OpenNext](../../../apps/server/open-next.config.ts) · [Wrangler](../../../apps/server/wrangler.jsonc) · [操作指南](../../../deploy/cloudflare/操作指南.md) |
+| Node standalone / Docker | 设置 `DATABASE_URL` 连接 PostgreSQL，使用 postgres 驱动和 aws4fetch 签名访问 R2。本机启动脚本与 Docker 构建分别补齐静态资源 | [启动脚本](../../../apps/server/scripts/start.mjs) · [Dockerfile](../../../apps/server/Dockerfile) · [Compose](../../../deploy/docker/compose.yaml) · [1Panel](../../../deploy/1panel/README.md) |
 
 ## 命令行发布
 
-[发布工具](../../../tools/publish/index.mjs)和服务端共用[清单约束](../../../apps/server/src/lib/manifest.ts)。[共享图片模块](../../../packages/media-processing/image.mjs)服务于网页 Canvas 与[离线 FFmpeg](../../../tools/image/README.md)。新静态母版按版本写入私有桶。发布事务保存当前母版键与完整摘要，旧作品保留原有地址。分发规格为实际宽高时使用 16 位摘要前缀，核验仍使用完整 SHA-256。
+[发布工具](../../../tools/publish/index.mjs)和服务端共用[清单约束](../../../apps/server/src/lib/manifest.ts)。[共享图片模块](../../../packages/media-processing/image.mjs)服务于网页 Canvas 与[离线 FFmpeg](../../../tools/image/README.md)。新静态母版按版本写入受限目录。发布事务保存当前母版键与完整摘要，旧作品保留原有地址。分发规格为实际宽高时使用 16 位摘要前缀，核验仍使用完整 SHA-256。
 
-管理后台替换时校验作品编号、更新时间和设备范围，数据库批次在冲突时回滚。下架和删除分开处理。删除及替换将撤下的分发文件登记到 `retired_assets`，由[本地离线命令](../../../tools/publish/cleanup.mjs)核对引用后清理。私有桶保留历史母版，已上传但登记失败的对象需另行核查。
+管理后台替换时校验作品编号、更新时间和设备范围，数据库批次在冲突时回滚。下架和删除分开处理。删除及替换将撤下的分发文件登记到 `retired_assets`，由[本地离线命令](../../../tools/publish/cleanup.mjs)核对引用后清理。历史母版不进入清理队列，已上传但登记失败的对象需另行核查。
 
 [发布接口](../../../apps/server/src/app/api/v1/admin/wallpapers/route.ts)先鉴权，再核对两类对象的大小、类型和上传时记录的摘要。[数据库适配层](../../../apps/server/src/lib/database.ts)通过 D1 批处理或 PostgreSQL 事务写入完整清单。失败时数据库回滚，已经上传的对象仍在桶里，可供重试复用。
 
@@ -49,7 +49,7 @@
 看图模式在图片加载完成时用 48 × 32 的 Canvas 采样，按亮度从预览中选取最多六个颜色。切换成品重新采样，跨域限制导致像素不可读时回退到入库主色。配色只在浏览器使用，不写回数据库。视图偏好沿用本机 `yunyu.view`，未设置时使用 `studio`，保留已有 `grid` 和 `list`。
 
 1. `/admin` 使用独立的 `ADMIN_PASSWORD` 登录。页面请求走 `/admin/api/*`，写操作检查来源和自定义请求头，客户端不接触发布令牌或存储密钥。
-2. 选图或视频时在本机预处理。点击保存后，编辑器逐个调用 `PUT /admin/api/upload`。服务端校验大小与摘要，按规格选择私有或公开桶。
+2. 选图或视频时在本机预处理。点击保存后，编辑器逐个调用 `PUT /admin/api/upload`。服务端校验大小与摘要，按规格生成对象键。单桶上传跳过与母版重复的成品，发布时按摘要、类型和字节数复用原件。
 3. 文件齐备后，编辑器调用 `POST /admin/api/library`。新建时复用发布核验，草稿与已发布作品都写入文件登记。修改资料及上下架不重新上传。列表通过 `GET /admin/api/library` 刷新。
 4. 列表查询在计数和分页前用同一个 `EXISTS` 匹配成品类型及设备，返回作品的全部规格供编辑。快捷上下架提交 `changeStatus`，服务端在一条更新语句里校验当前状态和发布所需的分类可见性，仅更新状态与时间，保留首次发布时间和作品关联。
 
@@ -71,6 +71,8 @@
 
 作品搜索对标题、slug、分类名和标签名做参数绑定的字面包含匹配。标签使用 `EXISTS` 避免多标签重复行。当前采用 SQL 子串查询，尚未做大图库性能验证。
 
-服务端以 `MEDIA_BASE_URL` 和公开对象键生成地址。私有母版不进入详情。公开文件可能在登记完成前已能通过直链访问，撤下登记也不会撤销已发出的直链。仅本地开发模式提供模拟桶读取路由。
+线上 `MEDIA_BASE_URL` 只分发 `thumbnails/` 和 `previews/`，两者从上传起可公开读取。下载规格保存在 `downloads/`，原件保存在 `originals/`。原尺寸登记与母版共用对象键，超过 4K 的源图保留原尺寸档。撤下登记不删除原件。
 
-[接口契约](../../../packages/api-contracts/openapi.yaml) · [部署配置](../../部署运维/README.md) · [验证与限制](../../知识库/服务端/2026-12-28_图库发布与R2分发.md)
+公开详情验证作品和设备，管理列表验证登录后，由 `assetUrl` 为 image 和 video 返回 600 秒的 R2 S3 GET 链接。Worker 不转发文件，缺少签名配置时请求失败。下架后公开接口不再签发，已经签发的地址仍可用至到期。仅开发模式提供本地模拟桶直链。
+
+[接口契约](../../../packages/api-contracts/openapi.yaml) · [部署配置](../../../deploy/README.md) · [验证与限制](../../知识库/服务端/2026-12-28_图库发布与R2分发.md)

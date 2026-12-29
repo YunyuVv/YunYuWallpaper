@@ -8,7 +8,7 @@
 | --- | --- |
 | [macOS 总体规划](早期功能规划/macos-wallpaper-plan.md) · [左侧菜单](早期功能规划/左侧菜单功能规划.md) | [macOS 产品流程](../产品设计/macOS/README.md) |
 | [Bing 壁纸](早期功能规划/bing-wallpaper-plan.md) | [网络入口与回退](../知识库/macOS/2026-12-28_Bing壁纸网络入口.md) |
-| [版本自动升级](早期功能规划/版本自动升级方案.md) · [GitHub JSON 更新](早期功能规划/自建JSON更新方案_GitHub托管.md) | [安装与更新](../部署运维/macOS安装与更新.md) |
+| [版本自动升级](早期功能规划/版本自动升级方案.md) · [GitHub JSON 更新](早期功能规划/自建JSON更新方案_GitHub托管.md) | [安装与更新](../../deploy/macos/README.md) |
 | [监控与诊断面板](早期功能规划/监控与诊断面板方案.md) | [现有诊断窗口](../../apps/macos/wallpaper/Views/DiagnosticsView.swift) |
 | [待办与优化清单](早期功能规划/待办与优化清单.md) | [开发计划](../开发计划/README.md) |
 

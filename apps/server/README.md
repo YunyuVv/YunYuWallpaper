@@ -40,4 +40,4 @@ curl -fsS 'http://localhost:16666/api/v1/wallpapers/summer-breeze?target=desktop
 | `pnpm --filter @wallpaper/server start` | 启动已构建的服务，图库需要 PostgreSQL 和分发域名 |
 | `pnpm build:cloudflare` | 使用 OpenNext 构建 Workers 产物 |
 
-参考[环境变量样例](.env.example)、[Docker 配置](../../deploy/docker/README.md)和 [Workers 配置](../../deploy/cloudflare/README.md)。仅把公开桶绑定到 `MEDIA_BASE_URL`，私有桶禁止公开访问。网页与命令行的写入口分别受管理员密码和发布令牌控制。健康检查只确认服务进程存活。
+参考[环境变量样例](.env.example)、[Docker 配置](../../deploy/docker/README.md)和 [Workers 配置](../../deploy/cloudflare/README.md)。线上使用单桶，先限制 CDN 只允许缩略图和预览图，再启用分发域名。原图和其他成品由服务端签发 600 秒的 R2 下载链接。本地双桶保持原配置。网页与命令行的写入口分别受管理员密码和发布令牌控制。健康检查只确认服务进程存活。

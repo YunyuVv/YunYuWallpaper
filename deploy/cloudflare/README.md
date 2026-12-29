@@ -1,5 +1,7 @@
 # Cloudflare Workers
 
+管理账号、DNS、D1 和 R2 前先看[Cloudflare 操作指南](操作指南.md)。全局 `cf` 用于平台资源管理，本项目继续用 OpenNext 和 Wrangler 构建、预览与部署。
+
 从仓库根目录使用 pnpm 安装锁定的依赖。构建与预览命令只针对 [apps/server](../../apps/server/)，不调用部署命令。
 
 ```sh
@@ -12,8 +14,29 @@ pnpm --filter @wallpaper/server preview:cloudflare
 
 扩展前核对 [OpenNext 的 Next.js 支持范围](https://opennext.js.org/cloudflare)，数据库连接和存储绑定按部署环境配置。
 
-## 图库配置
+## 生产配置
 
-- `wrangler.jsonc` 的 D1 ID 是本地占位值。正式使用前配置实际的 `DB`、私有桶 `ORIGINALS` 和公开桶 `PUBLIC_MEDIA`，分别核对环境及 [0001 至 0004 的 D1 迁移状态](../../apps/server/db/README.md)。服务不会自行建表。两桶必须独立。
-- 设置 `MEDIA_BASE_URL` 为公开桶 HTTPS 域名。使用 Worker secret 配置 `PUBLISH_TOKEN`，避免将令牌放进 Wrangler 配置。启用网页后台时单独配置 Worker secret `ADMIN_PASSWORD`（至少 16 位随机密码）。Worker 通过绑定读写对象，无需 S3 密钥。生产使用 HTTPS，本地预览可用 `http://localhost` 加端口。
-- 本地开发和发布演练见[服务端说明](../../apps/server/README.md)。生产构建禁用本地文件读取接口。
+本机 [wrangler.jsonc](../../apps/server/wrangler.jsonc) 继续使用模拟 D1 和双桶，不直接部署。本机专属配置为仓库根目录 `localDocs/wrangler.production.json`。该文件由 Git 忽略，换机需按实际资源重建。以本地配置为基础调整以下字段。
+
+| 字段 | 生产取值 |
+| --- | --- |
+| `account_id`、`name`、`services` | 目标账号和 Worker，`WORKER_SELF_REFERENCE` 指向自身 |
+| `main`、`assets` | 路径相对本机配置文件，分别为 `../apps/server/.open-next/worker.js`、`../apps/server/.open-next/assets`，资产绑定 `ASSETS` |
+| `routes` | 业务主机名，`custom_domain: true`。关闭 `workers_dev` 和 `preview_urls`。后台 `/admin`，客户端 `/api/v1` |
+| `d1_databases` | 绑定 `DB`，填真实数据库名与 ID，`migrations_dir` 为 `../apps/server/db/migrations` |
+| `r2_buckets` | 仅绑定 `MEDIA`，指向启用路径限制的单桶 |
+| `vars` | `R2_BUCKET` 与绑定的桶名一致，`R2_ACCOUNT_ID` 为桶所属账号，`MEDIA_BASE_URL` 为对应 CDN 的 HTTPS 根地址 |
+
+先按[操作指南](操作指南.md)核对 WAF、R2 和签名权限，再启用 CDN。用 Worker Secrets 设置随机 `ADMIN_PASSWORD`（至少 16 位）、仅限目标桶的只读 `R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY`。网页写入走绑定。仅在需要 CLI 发布时单独设置 `PUBLISH_TOKEN`。不设置 `DATABASE_URL`。不要把凭据写入配置或文档。
+
+以下命令从根目录运行。迁移和部署会修改线上环境，仅在已确认目标、权限和备份后执行。后续升级前先核对 [D1 迁移](../../apps/server/db/README.md)，本地开发继续使用默认配置。
+
+```sh
+pnpm --dir apps/server exec wrangler d1 migrations list DB --remote --config ../../localDocs/wrangler.production.json
+pnpm --dir apps/server exec wrangler d1 migrations apply DB --remote --config ../../localDocs/wrangler.production.json
+pnpm build:cloudflare
+pnpm --dir apps/server exec wrangler deploy --dry-run --config ../../localDocs/wrangler.production.json
+pnpm --dir apps/server exec wrangler deploy --config ../../localDocs/wrangler.production.json
+```
+
+用项目的构建命令确保 OpenAPI 契约复制到 ASSETS。上线检查包含管理员登录、匿名访问拒绝、数据库读取、`/openapi.yaml` 内容、预览缓存、签名下载和过期拒绝。生产禁用模拟桶路由。

@@ -62,4 +62,4 @@
 | 主窗口与诊断 | [WindowManager](../../../apps/macos/wallpaper/Services/WindowManager.swift)、[DiagnosticsView](../../../apps/macos/wallpaper/Views/DiagnosticsView.swift) | 以场景标识和注册实例识别主窗口，预览和诊断窗口彼此独立 |
 | 季节装饰 | [SeasonalAtmosphereService](../../../apps/macos/wallpaper/Services/SeasonalAtmosphereService.swift)、[DesktopAtmosphereService](../../../apps/macos/wallpaper/Services/DesktopAtmosphereService.swift) | 图片静态合成与前台窗口装饰分别管理，关闭后清理状态 |
 
-[独立检查源码](../../../apps/macos/Tests/) · [检查脚本](../../../apps/macos/scripts/) · [构建和专项检查](../../../apps/macos/AGENTS.md) · [按故障查知识库](../../知识库/README.md) · [安装、数据与更新](../../部署运维/macOS安装与更新.md)
+[独立检查源码](../../../apps/macos/Tests/) · [检查脚本](../../../apps/macos/scripts/) · [构建和专项检查](../../../apps/macos/AGENTS.md) · [按故障查知识库](../../知识库/README.md) · [安装、数据与更新](../../../deploy/macos/README.md)
