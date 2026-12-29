@@ -4,6 +4,8 @@
 
 ## 技术栈与目录
 
+[发布流程](../../../deploy/README.md#main-自动发布)按路径选择独立的 [OpenNext 部署](../../../.github/workflows/worker.yml)和 [GHCR 镜像构建](../../../.github/workflows/api-image.yml)。两边共用服务端类型检查和测试。生产 Worker 使用 GitHub 环境密钥，镜像构建不读取生产绑定，运行时再按部署环境注入连接配置。
+
 [依赖清单](../../../apps/server/package.json)使用 Next.js 16 App Router、React 19、TypeScript 5 和 Zod 4。后台用原生 CSS 和 Lucide 图标。TypeScript 的 `@/` 指向 [src/](../../../apps/server/tsconfig.json)。下表路径相对 `apps/server/`。
 
 | 位置 | 维护内容 |

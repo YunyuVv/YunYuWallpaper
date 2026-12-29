@@ -14,6 +14,23 @@ pnpm --filter @wallpaper/server preview:cloudflare
 
 扩展前核对 [OpenNext 的 Next.js 支持范围](https://opennext.js.org/cloudflare)，数据库连接和存储绑定按部署环境配置。
 
+## 自动部署
+
+[GitHub Actions](../../.github/workflows/worker.yml) 负责 [main 相关推送](../README.md#main-自动发布)和手动补发。无需另开 Workers Builds。工作流串行发布，先执行类型检查、测试、OpenNext 构建和契约比对，再用 Wrangler `versions upload` 上传版本、`versions deploy` 将流量切到本次返回的版本 ID。仅发布已有 Worker 的应用及绑定，域名、触发器和数据库迁移单独管理。
+
+GitHub 的 `cloudflare-production` 环境只允许 `main` 分支。仅上传步骤读取两个环境密钥。
+
+- `CLOUDFLARE_API_TOKEN` 使用目标账号的 Workers Scripts Write 权限。轮换时先保存新令牌，验证发布后再撤销旧令牌。参见 [Cloudflare 的 GitHub Actions 配置](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/)。
+- `WORKER_BINDINGS_JSON` 保存下节的生产配置。只同步必要的绑定和路径，不包含管理密码、R2 访问密钥、发布令牌。账号、域名、绑定或兼容日期变更后，在仓库根目录重新同步。生产参数不会从本地模拟配置自动推断。
+
+```sh
+jq -ce '{account_id,name,main,assets,compatibility_date,compatibility_flags,workers_dev,preview_urls,d1_databases,r2_buckets,services,vars:{MEDIA_BASE_URL:.vars.MEDIA_BASE_URL,R2_ACCOUNT_ID:.vars.R2_ACCOUNT_ID,R2_BUCKET:.vars.R2_BUCKET},routes}' localDocs/wrangler.production.json |
+  gh secret set WORKER_BINDINGS_JSON --env cloudflare-production
+gh workflow run worker.yml --ref main
+```
+
+发布后工作流访问首页、后台、健康接口和契约。若上传后验收失败，先核实当前流量版本，工作流不会自动回退。需要回退时通过 Cloudflare 的 Deployments 选择已验证的兼容版本，再修复主分支。数据库和对象内容不会随代码回退。
+
 ## 生产配置
 
 本机 [wrangler.jsonc](../../apps/server/wrangler.jsonc) 继续使用模拟 D1 和双桶，不直接部署。本机专属配置为仓库根目录 `localDocs/wrangler.production.json`。该文件由 Git 忽略，换机需按实际资源重建。以本地配置为基础调整以下字段。

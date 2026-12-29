@@ -39,4 +39,4 @@ pnpm dev:server
 
 - 本地 `壁纸素材/` 保存候选、成品与索引，按[归档规范](docs/知识库/壁纸生产/壁纸生产流程与模型选择.md)管理，不纳入 Git，[assets](assets/) 保存品牌设计资源。应用专用资源留在各自工程内。
 - 新版客户端默认读取本仓库的 [version/version.json](version/version.json)。已保存的更新源保持不变。历史版本的下载链接仍指向原仓库的实际 Release。
-- [GitHub Actions](.github/workflows/) 中的 DMG 工作流只在各自发布分支收到相关代码、工程或工作流变更时自动触发，支持手动运行。
+- [按项目自动发布](deploy/README.md#main-自动发布)。推送 `main` 时，服务端改动自动发布 Worker 和 GHCR 双架构镜像，macOS 仅在工程版本升高时自动打包。

@@ -47,7 +47,9 @@ docker compose logs --tail=100 api
 
 ## 5. 升级与回退
 
-在本机仓库根目录触发[镜像工作流](../../.github/workflows/api-image.yml)，版本号换成未发布的版本。首次部署已有镜像，跳过这一步。
+[镜像工作流](../../.github/workflows/api-image.yml)在 [main 相关改动](../README.md#main-自动发布)后，分别原生构建并启动验证 AMD64、ARM64 容器。双架构索引回读成功后，`ghcr.io/yunyuvv/yunyuwallpaper-api` 提供 `sha-<完整提交号>` 和 `latest`。生产编排仍建议固定摘要，发布镜像不会改变运行中的容器。
+
+需要数字版本时，推送 `api-vX.Y.Z` 标签或在仓库根目录手动触发，使用未发布的版本号。数字版本不会推进 `latest`。
 
 ```sh
 gh workflow run api-image.yml --ref main -f version=1.0.1
