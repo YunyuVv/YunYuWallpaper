@@ -75,6 +75,14 @@ enum UpdateService {
 
     /// 先比较发布版本。同版本仅在构建号可比较时允许补发，旧包的点分构建号不能当成 0。
     static func evaluate(_ payload: UpdatePayload, currentVersion: String, currentBuild: String) -> CheckResult {
+        // 重构版从 1.0.0 起算。旧仓库的 wallpaper.app 与云屿是两个应用，不参与新版的最低版本判断。
+        let download = payload.latest.downloadURL
+        let version = payload.latest.version
+        if download.host == "github.com",
+           download.path.hasSuffix("/wallpaper/releases/download/v\(version)/wallpaper-\(version).dmg") {
+            return .upToDate
+        }
+
         /// 最新版本和最低版本采用同一顺序，避免旧版本的高构建号触发降级或强制更新。
         func isOlder(than version: String, build: Int) -> Bool {
             switch compareVersion(currentVersion, version) {

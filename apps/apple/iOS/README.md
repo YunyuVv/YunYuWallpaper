@@ -6,7 +6,9 @@
 
 1. 用 Xcode 打开 [YunYuWallpaper.xcodeproj](../YunYuWallpaper.xcodeproj)，选择 `YunYuWallpaperMobile` scheme 及已安装的 iPhone 或 iPad 模拟器，按 ⌘R。保留完整仓库相对路径，工程直接引用[共享图库](../Shared/README.md)和站点已有的[空态背景](../../server/public/hills.jpg)。
 2. 默认连接正式公开图库。手机或平板暂时没有作品时，点「浏览桌面壁纸」。右上角菜单可来回切换。点作品查看详情、收藏或保存。首次保存时由系统询问是否允许添加照片。
-3. 真机调试在应用 target 的 Signing & Capabilities 中选择本人的 Team 和可用的 Bundle Identifier，再选择已配对的设备。移动端 Target 未预设 Team，版本见[移动端配置](App/Version.xcconfig)。
+3. 移动端 Target 未预设 Team。真机调试时，在 Signing & Capabilities 中选择有权使用 `com.biliww.yunyuwallpaper` 的 Team 和已配对的设备。正式分发时与 Mac 端使用同一个开发者团队和[商店记录](../README.md)。版本见[移动端配置](App/Version.xcconfig)。
+
+旧测试版使用 `com.biliww.yunyuwallpaper.ios`。系统会将新标识的构建视为另一个应用，旧版的本地收藏不会自动迁移。需要查看原收藏时请保留旧版。
 
 本地联调可在 Debug 的 Run → Arguments → Environment Variables 中设置 `YUNYU_CATALOG_URL` 为 HTTPS 根地址，模拟器也可使用 `http://127.0.0.1:16666` 连接已运行的本地服务。地址不带 API 路径。真机的回环地址指向设备自身。Release 忽略该环境变量。
 

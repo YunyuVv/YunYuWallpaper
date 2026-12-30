@@ -42,21 +42,31 @@ struct DiscoverView: View {
     @State private var composition: FeaturedComposition?
     @FocusState private var focused: Bool
     @State private var search = ""
+    @State private var position = ScrollPosition(edge: .top)
+    @State private var scrolledPastTop = false
     let items: [MediaItem]
     let busy: Bool
     let onImport: () -> Void
-    let onBrowse: (ContentView.SidebarSection, MediaType?) -> Void
+    let onBrowse: (MainDestination, MediaType?) -> Void
     let onApply: (MediaItem) -> Void
     let onPreview: (GalleryPreview) -> Void
     var previewOpen = false
-    // 悬浮导航下方仍绘制完整壁纸，仅将可交互区域移到导航右侧。
-    var navigationInset: CGFloat = 0
+    var layout: MainLayout = .standard
+
+    /// 两种布局共用通顶主图，搜索结果和减少透明度时保留系统外观。
+    private var extendsUnderToolbar: Bool {
+        search.isEmpty && !reduceTransparency
+    }
 
     var body: some View {
         GeometryReader { proxy in
             let inset: CGFloat = proxy.size.width < 600 ? 16 : 26
-            let width = max(1, proxy.size.width - inset * 2 - navigationInset)
-            let height = min(760, max(260, min(proxy.size.height * 0.69, proxy.size.width * 0.59)))
+            let width = max(1, proxy.size.width - inset * 2)
+            // 沉浸模式占满首屏，标准模式留出缩略图。主图之外的分区共享同一滚动位置。
+            let height = layout == .immersive ? max(260, proxy.size.height)
+                : min(760, max(260, min(proxy.size.height * 0.64, proxy.size.width * 0.59)))
+            // 只向上增加主图画幅，工具栏下的翻页、收藏和下方分区保持原位置。
+            let topInset = extendsUnderToolbar ? proxy.safeAreaInsets.top : 0
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 28) {
                     if !search.isEmpty {
@@ -71,15 +81,15 @@ struct DiscoverView: View {
                     } else if !items.isEmpty {
                         let id = featuredID ?? CurrentWallpaperStore.shared.currentItemID
                         let index = items.firstIndex { $0.id == id } ?? 0
-                        let pixels = MediaThumbnailRequest.featuredSize(width: proxy.size.width, height: height, scale: displayScale)
-                        feature(at: index, compact: width < 560, pixels: pixels)
-                            .frame(height: height)
-                            .padding(.horizontal, -inset).padding(.leading, -navigationInset)
+                        let pixels = MediaThumbnailRequest.featuredSize(width: proxy.size.width, height: height + topInset, scale: displayScale)
+                        feature(at: index, compact: width < 560 || height < 355, pixels: pixels, topInset: topInset)
+                            .frame(height: height).padding(.top, topInset)
+                            .padding(.horizontal, -inset)
                         shelf("更多壁纸", Array(items.prefix(7).filter { $0.id != items[index].id }), width: width, promote: true) { onBrowse(.library, nil) }
                         shelf("我的收藏", items.filter(\.isFavorite), width: width) { onBrowse(.favorites, nil) }
                         shelf("动态壁纸", items.filter { $0.type == .video }, width: width) { onBrowse(.library, .video) }
                     } else {
-                        welcome.frame(height: height).padding(.horizontal, -inset).padding(.leading, -navigationInset)
+                        welcome.frame(height: height + topInset).padding(.horizontal, -inset)
                     }
                     if search.isEmpty && items.count < 4 {
                         VStack(alignment: .leading, spacing: 12) {
@@ -93,15 +103,32 @@ struct DiscoverView: View {
                         }
                     }
                 }
-                .padding(.horizontal, inset).padding(.leading, navigationInset).padding(.bottom, 32)
+                .padding(.horizontal, inset).padding(.bottom, 32)
             }
             // 缩略图高度由列宽决定。禁止滚动条占位，避免临界高度下滚动区反复变宽、变窄。
             .scrollIndicators(.never, axes: .vertical)
+            .scrollPosition($position)
+            .onChange(of: layout) {
+                if search.isEmpty { position.scrollTo(edge: .top) }
+            }
+            // 仅在滚出页首时切换底色，不逐帧写入滚动偏移或改变布局高度。
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                topInset > 0 && geometry.contentOffset.y + geometry.contentInsets.top > 12
+            } action: { _, pastTop in
+                scrolledPastTop = pastTop
+            }
+            .overlay(alignment: .top) {
+                if topInset > 0 {
+                    toolbarBackdrop(height: topInset)
+                }
+            }
+            .ignoresSafeArea(.container, edges: extendsUnderToolbar ? .top : [])
         }
-        .preference(key: DiscoveryColor.self, value: !search.isEmpty || items.isEmpty ? nil : composition)
         .background(Color(nsColor: .windowBackgroundColor))
         .navigationTitle("发现")
-        .searchable(text: $search, prompt: "搜索本地壁纸")
+        .toolbarBackgroundVisibility(extendsUnderToolbar && !scrolledPastTop ? .hidden : .automatic, for: .windowToolbar)
+        .preference(key: WallpaperBehindToolbar.self, value: extendsUnderToolbar && !scrolledPastTop)
+        .wallpaperSearch(text: $search, prompt: "搜索本地壁纸")
         .toolbar {
             Button("导入壁纸", systemImage: "plus", action: onImport)
                 .keyboardShortcut("o", modifiers: .command).help("导入壁纸")
@@ -113,11 +140,32 @@ struct DiscoverView: View {
         .onChange(of: items.first?.id) { _, newID in featuredID = newID }
     }
 
-    /// 大图延伸至原生侧栏下方。标题避开纹理较密集的位置，鼠标或键盘进入时突出导航。
-    private func feature(at index: Int, compact: Bool, pixels: Int) -> some View {
+    /// 用渐隐遮罩衬托顶部导航，滚动时切换到系统底色，保留标题栏的窗口拖动行为。
+    private func toolbarBackdrop(height: CGFloat) -> some View {
+        ZStack(alignment: .top) {
+            LinearGradient(colors: [.black.opacity(0.24), .clear], startPoint: .top, endPoint: .bottom)
+                .frame(height: height * 1.8)
+                .opacity(scrolledPastTop ? 0 : 1)
+            Color(nsColor: .windowBackgroundColor)
+                .frame(height: height)
+                .opacity(scrolledPastTop ? 1 : 0)
+        }
+        .allowsHitTesting(false)
+        // 壁纸可以画到窗口顶边，标题栏空白处仍用于激活和拖动窗口，不能触发下层的主图预览。
+        .overlay(alignment: .top) {
+            Color.clear.frame(height: height)
+                .contentShape(.rect)
+                .gesture(WindowDragGesture())
+        }
+        .accessibilityHidden(true)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: scrolledPastTop)
+    }
+
+    /// 首屏只展示当前素材。按钮命中区留在标题栏下方，视频继续按悬停和节能条件播放。
+    private func feature(at index: Int, compact: Bool, pixels: Int, topInset: CGFloat) -> some View {
         let item = items[index]
         let inset: CGFloat = compact ? 18 : 30
-        let leading = composition?.titleOnLeft == true
+        let leading = layout == .immersive || composition?.titleOnLeft != false
         let preview = item.type == .video && visible && hovered && scenePhase == .active
             && !reduceMotion && !reduceVideoPower && !lowPower && !previewOpen
         return ZStack {
@@ -130,11 +178,15 @@ struct DiscoverView: View {
                                 .id(item.id).allowsHitTesting(false)
                         }
                     }
-                    .backgroundExtensionEffect(isEnabled: !reduceTransparency)
                     .overlay {
-                        LinearGradient(colors: [.clear, .black.opacity(0.05), .black.opacity(0.60)],
-                                       startPoint: .center, endPoint: .bottom)
+                        LinearGradient(stops: [
+                            .init(color: .clear, location: 0.35),
+                            .init(color: .black.opacity(0.16), location: 0.60),
+                            .init(color: .black.opacity(0.70), location: 1)
+                        ], startPoint: .top, endPoint: .bottom)
                     }
+                    // 仅向上延长图像，预览按钮的命中范围和悬停视频区域都从工具栏下方开始。
+                    .padding(.top, -topInset)
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
@@ -147,43 +199,40 @@ struct DiscoverView: View {
                 Button("桌面预览", systemImage: "menubar.dock.rectangle") { show(item, desktop: true) }
                 Button("设为壁纸", systemImage: "display") { onApply(item) }.disabled(busy)
             }
-            VStack(alignment: leading ? .leading : .trailing, spacing: 12) {
+            if items.count > 1 {
                 HStack {
-                    if items.count > 1 {
-                        HStack(spacing: 0) {
-                            stepButton(-1, index)
-                            stepButton(1, index)
-                        }
-                        .background(.black.opacity(reduceTransparency ? 0.86 : 0.38), in: .capsule)
-                        .opacity(hovered || focused ? 1 : 0.9)
-                    }
+                    stepButton(-1, index)
                     Spacer()
-                    Button {
-                        item.isFavorite.toggle()
-                        try? context.save()
-                    } label: {
-                        Label(item.isFavorite ? "取消收藏" : "收藏", systemImage: item.isFavorite ? "heart.fill" : "heart")
-                            .foregroundStyle(item.isFavorite ? Color.pink : .white)
-                            .frame(width: 34, height: 34).contentShape(.circle)
-                    }
-                    .labelStyle(.iconOnly).buttonStyle(.plain)
-                    .background(.black.opacity(reduceTransparency ? 0.86 : 0.38), in: .circle)
-                    .help(item.isFavorite ? "取消收藏" : "收藏")
+                    stepButton(1, index)
                 }
-                Spacer()
+                .padding(.horizontal, compact ? 12 : 20)
+                .offset(y: compact ? -46 : -20)
+                .opacity(hovered || focused ? 1 : 0.84)
+            }
+            VStack(alignment: leading ? .leading : .trailing, spacing: 10) {
                 Text(item.fileURL.deletingPathExtension().lastPathComponent)
-                    .font(.custom("Songti SC Bold", fixedSize: compact ? 26 : 36))
-                    .lineLimit(1).truncationMode(.middle).foregroundStyle(.white)
+                    .font(.custom("Songti SC Bold", fixedSize: compact ? 27 : 38))
+                    .lineLimit(1).truncationMode(.middle)
                     .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
                     .allowsHitTesting(false)
-                HStack(spacing: 12) {
-                    if item.type == .video {
-                        Label("动态壁纸", systemImage: "play.fill").font(.callout).foregroundStyle(.white)
-                    }
+                Text(Self.summary(for: item))
+                    .font(.callout.weight(.medium)).monospacedDigit()
+                    .foregroundStyle(.white.opacity(0.86))
+                    .lineLimit(1).allowsHitTesting(false)
+                HStack(spacing: 10) {
                     primaryAction("桌面预览", symbol: "display") { show(item, desktop: true) }
+                    favoriteButton(item)
                 }
+                .padding(.top, 5)
             }
-            .padding(inset).padding(.leading, navigationInset)
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: leading ? .bottomLeading : .bottomTrailing)
+            .padding(inset)
+            if items.count > 1 {
+                pageIndicator(index)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: leading ? .bottomTrailing : .bottomLeading)
+                    .padding(inset)
+            }
         }
         .onHover { hovered = $0 }
         .onScrollVisibilityChange(threshold: 0.55) { visible = $0 }
@@ -199,6 +248,61 @@ struct DiscoverView: View {
             } catch { return }
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: hovered)
+    }
+
+    /// 只读取库内已有元数据，缺失时省略，切图不触发文件读取或视频解码。
+    static func summary(for item: MediaItem) -> String {
+        var parts = [item.type == .video ? "动态壁纸" : "静态壁纸"]
+        if let width = item.width, let height = item.height, width > 0, height > 0, width.isFinite, height.isFinite {
+            parts.append(String(format: "%.0f × %.0f", width, height))
+        }
+        if item.type == .video {
+            if let duration = item.duration, duration > 0, duration < Double(Int.max) {
+                let seconds = Int(duration.rounded())
+                parts.append(String(format: "%ld:%02ld", seconds / 60, seconds % 60))
+            }
+            if let rate = item.frameRate, rate.isFinite, rate > 0 {
+                parts.append(String(format: "%.0f FPS", rate))
+            }
+        }
+        if let size = item.sizeBytes, size > 0 {
+            parts.append(ByteCountFormatter.string(fromByteCount: size, countStyle: .file))
+        }
+        return parts.joined(separator: "  ·  ")
+    }
+
+    /// 收藏与预览在同一位置可用，切换状态时不改变操作区宽度。
+    private func favoriteButton(_ item: MediaItem) -> some View {
+        Button {
+            item.isFavorite.toggle()
+            try? context.save()
+        } label: {
+            Label(item.isFavorite ? "取消收藏" : "收藏", systemImage: item.isFavorite ? "heart.fill" : "heart")
+                .foregroundStyle(item.isFavorite ? Color.pink : .white)
+                .frame(width: 34, height: 34).contentShape(.circle)
+        }
+        .labelStyle(.iconOnly).buttonStyle(.plain)
+        .background(.black.opacity(reduceTransparency ? 0.86 : 0.38), in: .circle)
+        .help(item.isFavorite ? "取消收藏" : "收藏")
+    }
+
+    /// 只展示邻近的七个位置，素材数量增加时也不会为每张壁纸创建一个按钮。
+    private func pageIndicator(_ index: Int) -> some View {
+        let start = min(max(0, index - 3), max(0, items.count - 7))
+        return HStack(spacing: 0) {
+            ForEach(items[start...].prefix(7), id: \.id) { item in
+                let selected = item.id == items[index].id
+                Button { featuredID = item.id } label: {
+                    Capsule().fill(.white.opacity(selected ? 1 : 0.5))
+                        .frame(width: selected ? 15 : 6, height: 6)
+                        .frame(width: 20, height: 34).contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("切换到\(item.fileURL.deletingPathExtension().lastPathComponent)")
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: index)
     }
 
     /// 预览保留完整浏览顺序，切换主图和进入模拟桌面均不触发壁纸写入。
@@ -221,13 +325,14 @@ struct DiscoverView: View {
         }.buttonStyle(.plain)
     }
 
-    /// 左右导航共用一个有对比度的底板，避免浅色图片上看不清方向。
+    /// 两侧翻页按钮各自带有底色，避免浅色图片上看不清方向。
     private func stepButton(_ offset: Int, _ index: Int) -> some View {
         let name = offset < 0 ? "上一张" : "下一张"
         return Button { step(offset, index) } label: {
             Image(systemName: offset < 0 ? "chevron.left" : "chevron.right")
                 .font(.body.weight(.semibold)).foregroundStyle(.white)
-                .frame(width: 34, height: 34).contentShape(.rect)
+                .frame(width: 36, height: 36).contentShape(.circle)
+                .background(.black.opacity(reduceTransparency ? 0.86 : 0.32), in: .circle)
         }.buttonStyle(.plain).accessibilityLabel(name).help(name)
     }
 
@@ -258,7 +363,10 @@ struct DiscoverView: View {
     private func cards(_ collection: [MediaItem], limit: Int, promote: Bool = false) -> some View {
         ForEach(collection.prefix(limit), id: \.id) { item in
             Button {
-                if promote { featuredID = item.id }
+                if promote {
+                    featuredID = item.id
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.22)) { position.scrollTo(edge: .top) }
+                }
                 else if let preview = GalleryPreview(item: item, in: collection) { onPreview(preview) }
             } label: {
                 MediaCard(item: item, isSelected: false, isGalleryStyle: true)
@@ -271,7 +379,6 @@ struct DiscoverView: View {
     private var welcome: some View {
         let hour = Calendar.current.component(.hour, from: Date.now)
         return DiscoveryLandscape(palette: (6..<12).contains(hour) ? .ocean : (12..<17).contains(hour) ? .desert : .sunset)
-            .backgroundExtensionEffect(isEnabled: !reduceTransparency)
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 16) {
                     Text("云屿壁纸").font(.custom("Songti SC Bold", fixedSize: 36)).foregroundStyle(.white)
@@ -283,12 +390,12 @@ struct DiscoverView: View {
                                 .background(.white.opacity(0.18), in: .capsule)
                         }.buttonStyle(.plain)
                     }
-                }.padding(26).padding(.leading, navigationInset)
+                }.padding(26)
             }
     }
 
     /// 来源使用原生图标，避免把重复的示意封面误认为可下载作品。
-    private func source(_ section: ContentView.SidebarSection) -> some View {
+    private func source(_ section: MainDestination) -> some View {
         Button { onBrowse(section, nil) } label: {
             HStack(spacing: 10) {
                 Image(systemName: section.systemImage).font(.title2).foregroundStyle(.tint)
@@ -300,15 +407,5 @@ struct DiscoverView: View {
             .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 12))
         }
         .buttonStyle(.plain)
-    }
-}
-
-/// 只向窗口传递当前发现页的轻量采色结果，离开页面后自动恢复原生材质。
-struct DiscoveryColor: PreferenceKey {
-    static let defaultValue: FeaturedComposition? = nil
-
-    /// 同一时刻只有当前主图能提供颜色。
-    static func reduce(value: inout FeaturedComposition?, nextValue: () -> FeaturedComposition?) {
-        value = nextValue() ?? value
     }
 }

@@ -20,7 +20,7 @@ struct MediaCard: View {
     @State private var isHovering = false
     @AppStorage("themeColorHex") private var themeColorHex = ThemeColor.system
 
-    // init：兼容相册和画廊的现有调用，键盘聚焦与鼠标悬停共享信息层。
+    // init：键盘聚焦与鼠标悬停共享信息层。
     init(item: MediaItem, isSelected: Bool, isActive: Bool = false, isGalleryStyle: Bool = false,
          onApply: (() -> Void)? = nil, onShowDetail: ((MediaItem) -> Void)? = nil,
          onToggleFavorite: (() -> Void)? = nil, isKeyboardFocused: Bool = false) {

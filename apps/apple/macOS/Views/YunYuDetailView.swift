@@ -10,19 +10,22 @@ struct YunYuDetailView: View {
     let service: YunYuCatalogService
     let onApply: (MediaItem) -> Void
     let target: YunYuDisplayTarget
+    let preferVideo: Bool
 
     /// 用打开时的列表初始化，不随收藏、搜索或后台刷新重新定位。
     init(selection: YunYuPreview, service: YunYuCatalogService, onApply: @escaping (MediaItem) -> Void,
-         target: YunYuDisplayTarget = YunYuDisplayTarget(), desktop: Bool = false) {
+         target: YunYuDisplayTarget = YunYuDisplayTarget(), desktop: Bool = false, preferVideo: Bool = false) {
         _desktop = State(initialValue: desktop)
         _preview = State(initialValue: selection)
         self.service = service
         self.onApply = onApply
         self.target = target
+        self.preferVideo = preferVideo
     }
 
     var body: some View {
-        YunYuDetailPage(preview: preview, service: service, onApply: onApply, target: target, clean: $clean, desktop: $desktop) {
+        YunYuDetailPage(preview: preview, service: service, onApply: onApply, target: target,
+                        preferVideo: preferVideo, clean: $clean, desktop: $desktop) {
             preview.move($0, busy: $1)
         }
         .id(preview.current.id)
@@ -42,6 +45,7 @@ private struct YunYuDetailPage: View {
     let service: YunYuCatalogService
     let onApply: (MediaItem) -> Void
     let target: YunYuDisplayTarget
+    let preferVideo: Bool
     @Binding var clean: Bool
     @Binding var desktop: Bool
     @State private var captionHeight: CGFloat = 110
@@ -250,7 +254,8 @@ private struct YunYuDetailPage: View {
     /// 更换屏幕时同步更新推荐，保留手选规格及正在传输的版本。
     private func updateRecommendation() {
         guard let detail, !busy else { return }
-        recommendedID = detail.recommendedVersion(screens: target.pixelSizes, fitMode: target.fitMode)?.id ?? ""
+        recommendedID = detail.recommendedVersion(screens: target.pixelSizes, fitMode: target.fitMode,
+                                                  preferVideo: preferVideo)?.id ?? ""
         guard !manualVersion, !recommendedID.isEmpty, versionID != recommendedID else { return }
         transfer = YunYuTransfer()
         versionID = recommendedID

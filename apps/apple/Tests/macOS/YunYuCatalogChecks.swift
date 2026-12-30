@@ -51,6 +51,12 @@ enum YunYuCatalogChecks {
         precondition(detail.versions.count == 1 && detail.versions.first?.fileExtension == "mp4")
         precondition(detail.versions.first?.durationMs == 1500)
         precondition(detail.recommendedVersion(screens: [], fitMode: .fill)?.isVideo == true)
+        let image = YunYuAsset(role: "image", variant: "s", url: URL(filePath: "/unused"),
+                               mimeType: "image/jpeg", width: 1920, height: 1080, sizeBytes: 10,
+                               sha256: "sample", durationMs: nil, frameRate: nil)
+        let both = YunYuDetail(id: "both", title: "双版本", attribution: nil, description: nil, assets: detail.assets + [image])
+        precondition(both.recommendedVersion(screens: [], fitMode: .fill)?.id == image.id)
+        precondition(both.recommendedVersion(screens: [], fitMode: .fill, preferVideo: true)?.isVideo == true)
         checkResolution()
         checkPreview()
         precondition(YunYuError.message(for: URLError(.networkConnectionLost)) == "网络连接中断，请重试")

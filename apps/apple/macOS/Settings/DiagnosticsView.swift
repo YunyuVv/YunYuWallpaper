@@ -6,7 +6,6 @@ import SwiftUI // SwiftUI
 struct DiagnosticsView: View {
     @Environment(\.modelContext) private var modelContext // 数据上下文
     @Query(sort: \MediaItem.createdAt, order: .reverse) private var mediaItems: [MediaItem] // 素材
-    @Query(sort: \Album.name, order: .forward) private var albums: [Album] // 相册
     @Query(sort: \Rule.priority, order: .reverse) private var rules: [Rule] // 规则
     @Query(sort: \History.appliedAt, order: .reverse) private var histories: [History] // 历史
 
@@ -16,11 +15,9 @@ struct DiagnosticsView: View {
     @State private var selectedRowDetail: DiagnosticsDetail? // 详情弹窗
     @State private var searchText = "" // 搜索
     @State private var mediaSortOrder: [KeyPathComparator<MediaItem>] = [KeyPathComparator(\.createdAt, order: .reverse)]
-    @State private var albumSortOrder: [KeyPathComparator<Album>] = [KeyPathComparator(\.name, order: .forward)]
     @State private var ruleSortOrder: [KeyPathComparator<Rule>] = [KeyPathComparator(\.priority, order: .reverse)]
     @State private var historySortOrder: [KeyPathComparator<History>] = [KeyPathComparator(\.appliedAt, order: .reverse)]
     @State private var visibleMediaColumns = Set(MediaColumn.allCases)
-    @State private var visibleAlbumColumns = Set(AlbumColumn.allCases)
     @State private var visibleRuleColumns = Set(RuleColumn.allCases)
     @State private var visibleHistoryColumns = Set(HistoryColumn.allCases)
 
@@ -47,9 +44,9 @@ struct DiagnosticsView: View {
                             .foregroundStyle(.secondary)
                     }
                     HStack {
-                        Text("相册 / 规则 / 历史")
+                        Text("规则 / 历史")
                         Spacer()
-                        Text("\(albums.count) / \(rules.count) / \(histories.count)")
+                        Text("\(rules.count) / \(histories.count)")
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -246,33 +243,6 @@ struct DiagnosticsView: View {
                         }
                     }
                 }
-            case .albums:
-                Table(filteredAlbums.sorted(using: albumSortOrder), sortOrder: $albumSortOrder) {
-                    if visibleAlbumColumns.contains(.id) {
-                        TableColumn("ID") { album in
-                            Text(album.id.uuidString)
-                                .textSelection(.enabled)
-                        }
-                    }
-                    if visibleAlbumColumns.contains(.name) {
-                        TableColumn("名称") { album in
-                            Text(album.name)
-                                .textSelection(.enabled)
-                        }
-                    }
-                    if visibleAlbumColumns.contains(.count) {
-                        TableColumn("素材数量") { album in
-                            Text("\(album.items.count)")
-                                .textSelection(.enabled)
-                        }
-                    }
-                }
-                .contextMenu {
-                    if let first = filteredAlbums.first {
-                        Button("复制名称") { copyText(first.name) }
-                        Button("复制ID") { copyText(first.id.uuidString) }
-                    }
-                }
             case .rules:
                 Table(filteredRules.sorted(using: ruleSortOrder), sortOrder: $ruleSortOrder) {
                     if visibleRuleColumns.contains(.name) {
@@ -384,7 +354,6 @@ struct DiagnosticsView: View {
 
     private enum DiagnosticsTable: String, CaseIterable, Identifiable {
         case media
-        case albums
         case rules
         case history
 
@@ -392,7 +361,6 @@ struct DiagnosticsView: View {
         var title: String {
             switch self {
             case .media: return "素材"
-            case .albums: return "相册"
             case .rules: return "规则"
             case .history: return "历史"
             }
@@ -404,10 +372,6 @@ struct DiagnosticsView: View {
             switch selectedTable {
             case .media:
                 ForEach(MediaColumn.allCases) { column in
-                    Toggle(column.title, isOn: binding(for: column))
-                }
-            case .albums:
-                ForEach(AlbumColumn.allCases) { column in
                     Toggle(column.title, isOn: binding(for: column))
                 }
             case .rules:
@@ -427,8 +391,6 @@ struct DiagnosticsView: View {
         switch selectedTable {
         case .media:
             visibleMediaColumns = Set(MediaColumn.allCases)
-        case .albums:
-            visibleAlbumColumns = Set(AlbumColumn.allCases)
         case .rules:
             visibleRuleColumns = Set(RuleColumn.allCases)
         case .history:
@@ -441,15 +403,6 @@ struct DiagnosticsView: View {
             get: { visibleMediaColumns.contains(column) },
             set: { isOn in
                 toggle(&visibleMediaColumns, column, isOn: isOn)
-            }
-        )
-    }
-
-    private func binding(for column: AlbumColumn) -> Binding<Bool> {
-        Binding(
-            get: { visibleAlbumColumns.contains(column) },
-            set: { isOn in
-                toggle(&visibleAlbumColumns, column, isOn: isOn)
             }
         )
     }
@@ -488,13 +441,6 @@ struct DiagnosticsView: View {
                 || item.fileURL.path.localizedStandardContains(searchText)
                 || item.tags.localizedStandardContains(searchText)
                 || detail.localizedStandardContains(searchText)
-        }
-    }
-
-    private var filteredAlbums: [Album] {
-        if searchText.isEmpty { return albums }
-        return albums.filter { album in
-            album.name.localizedStandardContains(searchText)
         }
     }
 
@@ -543,7 +489,7 @@ struct DiagnosticsView: View {
             "结束: \(rule.endMinutes.map { "\($0)" } ?? "-")",
             "随机策略: \(rule.randomStrategyRaw)",
             "图/视频比例: \(String(format: "%.2f", rule.mediaMixRatio))",
-            "相册: \(rule.album?.name ?? "-")"
+            "素材来源: \(rule.album?.name ?? "全部壁纸")"
         ]
         return parts.joined(separator: " | ")
     }
@@ -667,21 +613,6 @@ private enum MediaColumn: String, CaseIterable, Identifiable {
         case .createdAt: return "创建时间"
         case .path: return "路径"
         case .detail: return "详情"
-        }
-    }
-}
-
-private enum AlbumColumn: String, CaseIterable, Identifiable {
-    case id
-    case name
-    case count
-
-    var id: String { rawValue }
-    var title: String {
-        switch self {
-        case .id: return "ID"
-        case .name: return "名称"
-        case .count: return "素材数量"
         }
     }
 }

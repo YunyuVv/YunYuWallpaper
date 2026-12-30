@@ -19,6 +19,19 @@ struct YunYuGalleryView: View {
     }
 }
 
+extension YunYuWork {
+    /// 推荐大图与辅助功能使用相同的媒体说明。
+    var mediaLabel: String {
+        if hasVideo && hasImage { return "图片和动态壁纸" }
+        return hasVideo ? "动态壁纸" : "图片壁纸"
+    }
+
+    /// 按当前设备真正提供的成品筛选。视频的封面不算图片壁纸，双版本作品两边都能找到。
+    func matches(_ type: MediaType) -> Bool {
+        type == .image ? hasImage : hasVideo
+    }
+}
+
 /// 浏览内容由同一状态源驱动，切换分区保留首页和已加载目录。
 struct YunYuGalleryContent: View {
     let store: YunYuCatalogStore
@@ -28,15 +41,27 @@ struct YunYuGalleryContent: View {
     @Query private var favorites: [YunYuFavorite]
     @State private var selection: YunYuPreview?
     @State private var artworkRetry = 0
+    @State var mediaType: MediaType?
+    @State private var skippedPages = 0
+    @Namespace private var tabHighlight
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// 三种媒体视图共用已加载目录，切换时不重新请求列表，连续预览也沿用可见顺序。
+    private var visibleWorks: [YunYuWork] {
+        guard store.section == .library, let mediaType else { return store.items }
+        return store.items.filter { $0.matches(mediaType) }
+    }
 
     var body: some View {
+        let works = visibleWorks
         GeometryReader { proxy in
             let inset: CGFloat = proxy.size.width < 650 ? 16 : 26
             let width = max(1, proxy.size.width - 2 * inset)
             VStack(spacing: 0) {
-                header
+                header(width: width)
                     .padding(.horizontal, inset)
-                    .padding(.vertical, 14)
+                    .padding(.top, 12)
+                    .padding(.bottom, 16)
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 20) {
                         switch store.section {
@@ -46,23 +71,24 @@ struct YunYuGalleryContent: View {
                                     height: proxy.size.height, open: { selection = YunYuPreview($0, in: page.featured + page.latest.items) }, navigate: navigate)
                             }
                         case .library:
-                            filters
-                            gallery(width: width)
+                            gallery(works, width: width)
                         case .collections:
                             topics(width: width)
                         }
-                        footer
+                        footer(emptyList: works.isEmpty)
                     }
                     .padding(.horizontal, inset)
                     .padding(.bottom, 24)
                 }
                 .id(scrollIdentity)
+                .scrollIndicators(.never, axes: .vertical)
             }
         }
         .environment(\.yunYuArtworkRetry, artworkRetry)
         .environment(\.yunYuFavoriteKeys, Set(favorites.map(\.key)))
         .navigationTitle("云屿图库")
-        .searchable(text: Binding(get: { store.filter.keyword }, set: store.search), prompt: "搜索壁纸")
+        .wallpaperSearch(text: Binding(get: { store.filter.keyword }, set: store.search), prompt: "搜索壁纸")
+        .onChange(of: scrollIdentity) { skippedPages = 0 }
         .toolbar {
             Button(store.failure == nil ? "刷新" : "重试", systemImage: "arrow.clockwise", action: reload)
                 .keyboardShortcut("r", modifiers: .command)
@@ -70,7 +96,8 @@ struct YunYuGalleryContent: View {
         }
         .task(id: store.revision) { await store.load(service) }
         .sheet(item: $selection) { preview in
-            YunYuDetailView(selection: preview, service: service, onApply: onApply, target: target)
+            YunYuDetailView(selection: preview, service: service, onApply: onApply, target: target,
+                            preferVideo: mediaType == .video)
         }
     }
 
@@ -78,52 +105,92 @@ struct YunYuGalleryContent: View {
     private func reload() {
         guard !store.loading else { return }
         artworkRetry += 1
+        skippedPages = 0
         if store.failure != nil { store.retry() } else { store.refresh() }
     }
 
     /// 仅切换栏目或筛选时回到顶部，追加新页时保持滚动位置。
     private var scrollIdentity: String {
-        [store.section.rawValue, store.topic?.id ?? "", store.filter.category ?? "",
+        [store.section.rawValue, mediaType?.rawValue ?? "", store.topic?.id ?? "", store.filter.category ?? "",
          store.filter.order.rawValue, store.filter.term].joined(separator: "/")
     }
 
-    /// 当前作品详情由统一弹窗展示。
+    /// 推荐和专题有各自的编排，离开作品列表时解除媒体筛选。
     private func navigate(_ section: YunYuSection, _ topic: YunYuGroup? = nil) {
+        mediaType = nil
         store.show(section, topic: topic)
     }
 
-    /// 使用系统分段选择器切换栏目，把搜索和刷新交给窗口工具栏。
-    private var header: some View {
-        Picker("图库栏目", selection: Binding(get: { store.section }, set: { navigate($0) })) {
-            ForEach(YunYuSection.allCases, id: \.self) { tab in
-                Text(tab.rawValue).tag(tab)
+    /// 宽窗只占一行，窄窗让分类和排序换行，保留五个栏目的直接入口。
+    private func header(width: CGFloat) -> some View {
+        let narrow = width < 620
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                HStack(spacing: width < 430 ? 14 : 23) {
+                    tab("推荐", .home)
+                    tab("全部壁纸", .library, compactTitle: "全部", narrow: width < 430)
+                    tab("图片壁纸", .library, type: .image, compactTitle: "图片", narrow: width < 430)
+                    tab("动态壁纸", .library, type: .video, compactTitle: "动态", narrow: width < 430)
+                    tab("专题", .collections)
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("图库栏目")
+                Spacer(minLength: 0)
+                if !narrow && store.section == .library { filters }
+            }
+            if narrow && store.section == .library {
+                filters
             }
         }
-        .pickerStyle(.segmented).labelsHidden().fixedSize()
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// 分类横向滚动，排序始终留在右侧，关键词可与分类叠加。
-    private var filters: some View {
-        HStack(spacing: 10) {
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal) {
-                    HStack(spacing: 6) {
-                        category("全部", id: nil)
-                        ForEach(store.categories) { group in
-                            category(group.name, id: group.id).id(group.id)
-                        }
-                        if store.categoryCursor != nil {
-                            Button("更多分类") { store.moreCategories() }
-                                .buttonStyle(.borderless).disabled(store.loading)
-                        }
+    /// 切换图片、动态和全部只改变可见作品，保留分类、关键词、排序与分页进度。
+    private func tab(_ title: String, _ section: YunYuSection, type: MediaType? = nil,
+                     compactTitle: String? = nil, narrow: Bool = false) -> some View {
+        let selected = store.section == section && mediaType == type
+        return Button {
+            guard !selected else { return }
+            if store.section != section { navigate(section) }
+            mediaType = type
+        } label: {
+            Text(narrow ? compactTitle ?? title : title)
+                .font(.system(size: 15, weight: selected ? .semibold : .medium))
+                .foregroundStyle(selected ? .primary : .secondary)
+                .lineLimit(1)
+                .frame(height: 34)
+                .overlay(alignment: .bottom) {
+                    if selected {
+                        Capsule().fill(.tint).frame(width: 21, height: 3)
+                            .matchedGeometryEffect(id: "tab", in: tabHighlight)
                     }
                 }
-                .scrollIndicators(.hidden)
-                .onAppear {
-                    if let id = store.filter.category { proxy.scrollTo(id, anchor: .center) }
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: selected)
+    }
+
+    /// 低频筛选收进原生菜单，保留选中分类名和加载后续分类的能力。
+    private var filters: some View {
+        let selected = store.categories.first { $0.id == store.filter.category }?.name ?? "全部分类"
+        return HStack(spacing: 16) {
+            Menu {
+                category("全部分类", id: nil)
+                ForEach(store.categories) { group in
+                    category(group.name, id: group.id)
                 }
+                if store.categoryCursor != nil {
+                    Divider()
+                    Button("更多分类") { store.moreCategories() }.disabled(store.loading)
+                }
+            } label: {
+                Label(selected, systemImage: "square.grid.2x2")
+                    .lineLimit(1).truncationMode(.middle)
             }
+            .frame(maxWidth: 132, alignment: .trailing)
+            .help(selected)
             Menu {
                 Picker("排序", selection: Binding(get: { store.filter.order }, set: store.sort)) {
                     Text("最新优先").tag(YunYuOrder.latest)
@@ -132,23 +199,35 @@ struct YunYuGalleryContent: View {
             } label: {
                 Label(store.filter.order == .latest ? "最新优先" : "最早优先", systemImage: "arrow.up.arrow.down")
             }
-            .menuStyle(.borderlessButton).fixedSize()
+            .fixedSize()
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.visible)
+        .tint(.secondary)
+        .font(.callout.weight(.medium))
+        .labelStyle(.titleAndIcon)
+        .fixedSize(horizontal: true, vertical: false)
+    }
+
+    /// 目录按页追加，保留选中状态且不依赖可选值选择器的隐式标签。
+    private func category(_ name: String, id: String?) -> some View {
+        Button {
+            store.selectCategory(id)
+        } label: {
+            if store.filter.category == id {
+                Label(name, systemImage: "checkmark")
+            } else {
+                Text(name)
+            }
         }
     }
 
-    /// 选中的分类采用主色反差，保留原生键盘焦点。
-    private func category(_ title: String, id: String?) -> some View {
-        let active = store.filter.category == id
-        return Button { store.selectCategory(id) } label: {
-            Text(title).lineLimit(1).padding(.horizontal, 13).padding(.vertical, 7)
-                .foregroundStyle(active ? Color(nsColor: .windowBackgroundColor) : .primary)
-                .background(.primary.opacity(active ? 1 : 0.06), in: .capsule)
-        }.buttonStyle(.plain).accessibilityAddTraits(active ? .isSelected : [])
-    }
-
-    /// 作品网格复用于搜索和专题详情。
-    private func gallery(width: CGFloat) -> some View {
-        YunYuWorkGrid(works: store.items, service: service, width: width) { selection = YunYuPreview($0, in: store.items) }
+    /// 网格和预览共用过滤后的数组，空结果不占据额外一行。
+    @ViewBuilder
+    private func gallery(_ works: [YunYuWork], width: CGFloat) -> some View {
+        if !works.isEmpty {
+            YunYuWorkGrid(works: works, service: service, width: width) { selection = YunYuPreview($0, in: works) }
+        }
     }
 
     /// 从专题卡片进入独立作品列表，返回时复用原目录。
@@ -165,7 +244,7 @@ struct YunYuGalleryContent: View {
                     Text(intro).foregroundStyle(.secondary).lineLimit(3)
                 }
             }
-            gallery(width: width)
+            gallery(store.items, width: width)
         } else {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: min(width, 268)), spacing: 16)], spacing: 16) {
                 ForEach(store.collections) { topic in
@@ -178,28 +257,36 @@ struct YunYuGalleryContent: View {
     }
 
     /// 空结果与请求错误分开呈现，翻页失败不遮住已加载的壁纸。
-    @ViewBuilder
-    private var footer: some View {
+    private func footer(emptyList: Bool) -> some View {
         let empty = switch store.section {
         case .home: (store.homepage?.latest.items.isEmpty ?? true) && (store.homepage?.featured.isEmpty ?? true)
-        case .library: store.items.isEmpty
+        case .library: emptyList
         case .collections: store.topic == nil ? store.collections.isEmpty : store.items.isEmpty
         }
-        VStack(spacing: 12) {
+        return VStack(spacing: 12) {
             if store.loading {
                 ProgressView().controlSize(.small)
             } else if let failure = store.failure {
                 Text(failure).foregroundStyle(.secondary)
                 Button("重试", action: reload)
+            } else if store.canLoadMore {
+                // 服务端按混合媒体分页。首屏无匹配时最多补查两页，仍有游标时保留手动续查。
+                Button(empty ? "继续查找" : "加载更多") { store.more() }
+                    .task(id: store.revision) {
+                        guard empty, mediaType != nil, skippedPages < 2, !Task.isCancelled else { return }
+                        skippedPages += 1
+                        store.more()
+                    }
             } else if empty {
                 if !store.filter.term.isEmpty {
                     ContentUnavailableView.search(text: store.filter.term)
+                } else if let mediaType {
+                    ContentUnavailableView(mediaType == .video ? "暂无动态壁纸" : "暂无图片壁纸",
+                                           systemImage: mediaType == .video ? "film" : "photo")
                 } else {
                     ContentUnavailableView(store.section == .collections ? "暂无专题" : "暂无桌面壁纸",
                                            systemImage: "photo.on.rectangle")
                 }
-            } else if store.canLoadMore {
-                Button("加载更多") { store.more() }
             }
         }.frame(maxWidth: .infinity, minHeight: empty ? 230 : 0)
     }

@@ -4,7 +4,7 @@ import SwiftUI
 struct AppearanceSettingsView: View {
     @AppStorage("themeMode") private var mode = "system"
     @AppStorage("themeColorHex") private var colorHex = ThemeColor.system
-    @AppStorage(MainSidebarLayout.storageKey) private var layout: MainSidebarLayout = .standard
+    @AppStorage(MainLayout.storageKey) private var layout: MainLayout = .standard
     @AppStorage("sidebarSelectionStyle") private var sidebarStyle = "custom"
 
     private let presets = [
@@ -31,7 +31,7 @@ struct AppearanceSettingsView: View {
             .padding(.horizontal, 4).padding(.vertical, 6)
             HStack(spacing: 16) {
                 Text("主窗口布局").frame(maxWidth: .infinity, alignment: .leading)
-                ForEach(MainSidebarLayout.allCases) { option in
+                ForEach(MainLayout.allCases) { option in
                     previewButton(option.title, selected: layout == option) {
                         layout = option
                     } thumbnail: {
@@ -65,7 +65,7 @@ struct AppearanceSettingsView: View {
                 }
             }
             .padding(.vertical, 2)
-            Toggle("侧栏选中使用主题色", isOn: Binding(
+            Toggle("导航选中使用主题色", isOn: Binding(
                 get: { sidebarStyle == "custom" },
                 set: { sidebarStyle = $0 ? "custom" : "system" }
             ))
@@ -120,36 +120,30 @@ struct AppearanceSettingsView: View {
     }
 }
 
-/// 同一幅本地风景上对照整列图文与悬浮导航，不读取用户壁纸或创建额外窗口。
+/// 同一幅本地风景上对照分区浏览与整屏主图，不读取用户壁纸或创建额外窗口。
 private struct LayoutThumbnail: View {
-    let mode: MainSidebarLayout
+    let mode: MainLayout
 
     var body: some View {
         DiscoveryLandscape(palette: .sunset)
             .aspectRatio(2.1, contentMode: .fit)
-            .overlay(alignment: .leading) {
+            .overlay(alignment: .bottom) {
                 if mode == .standard {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Capsule().fill(.tint).frame(height: 5)
-                        ForEach(0..<3) { _ in
-                            Capsule().fill(.secondary.opacity(0.48)).frame(width: 14, height: 3)
+                    HStack(spacing: 3) {
+                        ForEach(0..<4) { _ in
+                            RoundedRectangle(cornerRadius: 2).fill(.secondary.opacity(0.38)).frame(height: 10)
                         }
                     }
-                    .padding(.horizontal, 5)
-                    .frame(width: 30)
-                    .frame(maxHeight: .infinity)
+                    .padding(4)
                     .background(.thickMaterial)
-                } else {
-                    VStack(spacing: 3) {
-                        Circle().fill(.tint).frame(width: 6, height: 6)
-                        ForEach(0..<3) { _ in
-                            Circle().fill(.primary.opacity(0.7)).frame(width: 3, height: 3)
-                        }
-                    }
-                    .padding(.horizontal, 3).padding(.vertical, 5)
-                    .background(.regularMaterial, in: .capsule)
-                    .padding(.leading, 5)
                 }
+            }
+            .overlay(alignment: .top) {
+                Capsule().fill(.black.opacity(0.42)).frame(width: 46, height: 9)
+                    .overlay(alignment: .leading) {
+                        Capsule().fill(.white).frame(width: 12, height: 5).padding(.leading, 2)
+                    }
+                    .padding(.top, 5)
             }
             .clipShape(.rect(cornerRadius: 8))
             .accessibilityHidden(true)

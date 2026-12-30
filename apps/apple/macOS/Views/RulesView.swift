@@ -109,8 +109,6 @@ struct RuleSummaryView: View {
 // RuleDetailView：规则详细配置
 struct RuleDetailView: View {
     @Bindable var rule: Rule
-    let albums: [Album]
-    private let allAlbumID = UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
 
     var body: some View {
         ScrollView {
@@ -164,24 +162,14 @@ struct RuleDetailView: View {
                 .padding(12)
                 .glassPanel(cornerRadius: 14)
 
-                sectionHeader("素材")
-                VStack(spacing: 12) {
-                    row("相册") {
-                        Picker("", selection: Binding(
-                            get: { rule.album?.id ?? allAlbumID },
-                            set: { newValue in
-                                rule.album = newValue == allAlbumID ? nil : albums.first { $0.id == newValue }
-                            }
-                        )) {
-                            Text("全部素材").tag(allAlbumID)
-                            ForEach(albums) { album in
-                                Text(album.name).tag(album.id)
-                            }
-                        }
+                // 旧规则沿用原有素材范围，只显示来源，不再提供相册选择或改写关联。
+                if let source = rule.album {
+                    row("素材来源") {
+                        Text(source.name).lineLimit(1).truncationMode(.middle)
                     }
+                    .padding(12)
+                    .glassPanel(cornerRadius: 14)
                 }
-                .padding(12)
-                .glassPanel(cornerRadius: 14)
 
                 sectionHeader("策略")
                 VStack(spacing: 12) {

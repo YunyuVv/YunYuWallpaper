@@ -2,9 +2,12 @@ import Foundation
 
 /// macOS 的本地素材与屏幕选项不进入共享图库。
 extension YunYuDetail {
-    /// 选择满足所有目标屏幕的最小图片，不足时优先减少放大倍数。保留仅有视频时的默认选择。
-    func recommendedVersion(screens: [CGSize], fitMode: FitMode) -> YunYuAsset? {
+    /// 从动态壁纸进入时优先视频，其余情况按屏幕选择图片，缺少对应版本时保留原有回退策略。
+    func recommendedVersion(screens: [CGSize], fitMode: FitMode, preferVideo: Bool = false) -> YunYuAsset? {
         let choices = versions
+        if preferVideo, let video = choices.first(where: { $0.isVideo && $0.fileExtension != nil }) {
+            return video
+        }
         let images = choices.filter { !$0.isVideo && $0.fileExtension != nil }
         let targets = screens.filter { $0.width > 0 && $0.height > 0 }
         guard !targets.isEmpty, !images.isEmpty else { return images.first ?? choices.first }

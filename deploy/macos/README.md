@@ -10,6 +10,7 @@
 
 - [AppBrand](../../apps/apple/macOS/App/AppBrand.swift)提供默认的 [JSON 版本清单](../../version/version.json)。同一 Bundle ID 内已保存的更新地址保持不变，可从「设置 → 高级 → 更新地址」查看。
 - [UpdateService](../../apps/apple/macOS/Services/UpdateService.swift)检查版本并下载更新包，下载后可在 Finder 中查看。安装由用户完成。早期 Sparkle 与静默替换方案见[历史归档](../../docs/历史归档/README.md)。
+- 重构版从 `1.0.0 (10300)` 起算。清单指向 GitHub 旧仓库的 `wallpaper-<版本号>.dmg` 时，新客户端忽略该安装包和对应的最低版本。待新包实际发布后再更新清单，同时按新版本序列核对最低版本。
 - [Mac 版本配置](../../apps/apple/macOS/App/Version.xcconfig)中的 `MARKETING_VERSION` 对应清单的 `version`，`CURRENT_PROJECT_VERSION` 对应正整数 `build`。Debug 和 Release 保持一致。同版本补发时提高构建号。发布前在 `apps/apple/` 按[构建指南](../../apps/apple/AGENTS.md)构建并运行 `bash scripts/check-updates.sh`，核对应用包和仓库清单输出。
 - 推送 `main` 时，[主工作流](../../.github/workflows/build-dmg.yml)仅在 `apps/apple/macOS/App/Version.xcconfig` 改动时检查版本，首次迁移从推送前的旧工程读取基准。移动端版本独立维护。Debug 和 Release 的三段式 `MARKETING_VERSION` 必须一致，且高于整次推送前的版本和已有的全部 `vX.Y.Z` 标签。仅修改 Swift 文件或提高构建号不会自动打包。失败且尚未打标签时，可以从 Actions 手动选择 main 补发，仍会检查已有标签。
 - macOS 从[统一工程](../../apps/apple/YunYuWallpaper.xcodeproj)选择 `YunYuWallpaperMac`，使用 Release 优化和分文件编译，核对应用包版本后创建对应提交的 GitHub Release。[备用工作流](../../.github/workflows/build-dmg-back.yml)仍使用独立的 `main-back` 分支。更新清单前核对实际 Release 的版本、文件名、下载地址和文件元数据。旧版下载链接指向原仓库已发布的文件，不能只按新品牌批量替换。

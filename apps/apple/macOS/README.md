@@ -28,7 +28,7 @@ YUNYU_CHECK_URL=production YUNYU_CHECK_IMPORT=1 bash scripts/check-wallpaper-gal
 
 ## 本机图库联调
 
-按[服务端说明](../../server/README.md)启动本机后台，默认地址为 [http://localhost:16666/admin](http://localhost:16666/admin)。在 Debug 版「设置 → 高级 → 云屿图库」中保存 `http://localhost:16666` 后打开侧栏「云屿图库」。只有目标设备含桌面、分类可见且已发布的作品会出现在列表中。无需将管理员密码或发布令牌交给客户端。
+按[服务端说明](../../server/README.md)启动本机后台，默认地址为 [http://localhost:16666/admin](http://localhost:16666/admin)。在 Debug 版「设置 → 高级 → 云屿图库」中保存 `http://localhost:16666` 后从顶部导航打开「云屿图库」。只有目标设备含桌面、分类可见且已发布的作品会出现在列表中。无需将管理员密码或发布令牌交给客户端。
 
 从 `apps/apple/` 执行以下检查，先按上文完成 Debug 构建。脚本使用内存 SwiftData、临时文件和离屏快照。默认不设置环境变量时只做离线检查，含[临时旧库升级、收藏重开与缓存淘汰](../Tests/macOS/YunYuFavoriteChecks.swift)。联网模式另查首页刷新、缓存图片缩采样、下架作品保留和收藏页宽窄窗口。所有测试数据库、图库磁盘缓存均位于临时目录。
 

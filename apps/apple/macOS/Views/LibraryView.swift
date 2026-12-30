@@ -4,7 +4,7 @@ import SwiftData // SwiftData 数据
 
 /// 发现页的跳转和画廊的分段控件共用同一分类，避免切换后仍按旧类型过滤。
 enum LibraryCategory: String, CaseIterable {
-    case all = "全部壁纸", image = "图片", video = "视频", albums = "相册"
+    case all = "全部壁纸", image = "图片", video = "视频"
 
     /// 从发现页进入时，按对应分区选中媒体分类。
     init(type: MediaType?) {
@@ -15,12 +15,12 @@ enum LibraryCategory: String, CaseIterable {
         }
     }
 
-    /// 相册有独立内容区，只有图片和视频需要按媒体类型筛选。
+    /// 全部壁纸不限制媒体类型，图片和视频按类型筛选。
     var mediaType: MediaType? {
         switch self {
         case .image: .image
         case .video: .video
-        case .all, .albums: nil
+        case .all: nil
         }
     }
 }
@@ -97,10 +97,11 @@ struct LibraryView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 4)
 
-            if !favoritesPage && category == .albums {
-                AlbumsView(onImport: onImport)
+            // 两页共用筛选逻辑，只有「我的壁纸」按需展开搜索框。
+            if favoritesPage {
+                mediaContent.searchable(text: $searchText, prompt: "搜索收藏")
             } else {
-                mediaContent
+                mediaContent.wallpaperSearch(text: $searchText, prompt: "搜索文件名/标签")
             }
         }
         .navigationTitle(favoritesPage ? "收藏" : "我的壁纸")
@@ -155,7 +156,6 @@ struct LibraryView: View {
             openPreview(item)
             return .handled
         }
-        .searchable(text: $searchText, prompt: favoritesPage ? "搜索收藏" : "搜索文件名/标签") // 搜索框
         .toolbar { // 工具栏
             Button { // 导入按钮
                 onImport() // 触发导入
@@ -404,7 +404,7 @@ struct LibraryView: View {
                 switch category {
                 case .image: Label("还没有图片壁纸", systemImage: "photo")
                 case .video: Label("还没有视频壁纸", systemImage: "film")
-                case .all, .albums: Label("还没有壁纸", systemImage: "photo.on.rectangle")
+                case .all: Label("还没有壁纸", systemImage: "photo.on.rectangle")
                 }
             } else {
                 Label("没有匹配的壁纸", systemImage: "photo.on.rectangle")

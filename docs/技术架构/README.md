@@ -14,7 +14,7 @@
 | Agent 后台管理 | [项目 Skill](../../.agents/skills/yunyu-wallpaper-admin/SKILL.md) 指引 [Node CLI](../../tools/admin/index.mjs) 调用独立 Bearer API，复用网页后台的作品与上传逻辑，无需 MCP 服务 | [命令与权限](../API接口/Agent后台管理.md) |
 | 命令行发布 | Node.js 与本机 FFmpeg 生成图片，ffprobe 检查成品，支持一次登记多设备规格。工具直接上传文件，再调用服务端登记清单 | [发布说明](../../tools/publish/README.md) · [清单示例](../../tools/publish/example.json) |
 
-[根依赖清单](../../package.json)定义 pnpm 版本与服务端命令，[工作区配置](../../pnpm-workspace.yaml)覆盖 `apps/server`、`packages/*` 和 `tools/*`。实际安装版本见[锁文件](../../pnpm-lock.yaml)。[Apple 工程](../../apps/apple/README.md)用 XcodeGen 的 [project.yml](../../apps/apple/project.yml) 维护两个应用 Target。桌面端和移动端分别指定 Swift 模块名、版本、签名和系统权限。两端直接编译 Shared，保留各自的数据库和素材路径。
+[根依赖清单](../../package.json)定义 pnpm 版本与服务端命令，[工作区配置](../../pnpm-workspace.yaml)覆盖 `apps/server`、`packages/*` 和 `tools/*`。实际安装版本见[锁文件](../../pnpm-lock.yaml)。[Apple 工程](../../apps/apple/README.md)用 XcodeGen 的 [project.yml](../../apps/apple/project.yml) 维护两个应用 Target。桌面端和移动端共用 Bundle ID `com.biliww.yunyuwallpaper`，分别指定 Swift 模块名、版本、签名和系统权限。两端直接编译 Shared，保留各自的数据库和素材路径。
 
 ## 目录职责
 

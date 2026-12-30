@@ -111,11 +111,8 @@ actor MediaThumbnailService {
     }
 }
 
-/// 由当前主图提取一个侧栏色及标题位置，不保留位图，也不在网格内重复采样。
+/// 仅保留主图标题的推荐位置，不持有位图或在网格内重复采样。
 nonisolated struct FeaturedComposition: Equatable, Sendable {
-    let red: Double
-    let green: Double
-    let blue: Double
     let titleOnLeft: Bool
 }
 
@@ -129,18 +126,15 @@ extension MediaThumbnailService {
               let bytes = bitmap.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
         bitmap.interpolationQuality = .medium
         bitmap.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-        var red = 0, green = 0, blue = 0, left = 0, right = 0
-        for row in 0..<height {
+        var left = 0, right = 0
+        // 标题和按钮只占画面下四分之一，跳过其他区域。
+        for row in 20..<27 {
             var last = 0
             for column in 0..<width {
                 let offset = (row * width + column) * 4
                 let r = Int(bytes[offset]), g = Int(bytes[offset + 1]), b = Int(bytes[offset + 2])
-                red += r
-                green += g
-                blue += b
                 let brightness = (r * 3 + g * 6 + b) / 10
-                // 标题和按钮集中在画面下四分之一，明亮区域会降低白字对比度。
-                if row >= 20 && row < 27 && column > 0 {
+                if column > 0 {
                     let score = abs(brightness - last) * 2 + brightness
                     if column < 15 { left += score }
                     if column >= 34 { right += score }
@@ -148,8 +142,6 @@ extension MediaThumbnailService {
                 last = brightness
             }
         }
-        let divisor = Double(width * height * 255)
-        return FeaturedComposition(red: Double(red) / divisor, green: Double(green) / divisor,
-                                   blue: Double(blue) / divisor, titleOnLeft: left < right)
+        return FeaturedComposition(titleOnLeft: left < right)
     }
 }

@@ -138,6 +138,7 @@ private struct YunYuPoster: View {
                 VStack(alignment: trailing ? .trailing : .leading, spacing: 7) {
                     HStack(spacing: 8) {
                         if featured { Label("精选", systemImage: "sparkles") }
+                        if work.hasVideo { Label(work.mediaLabel, systemImage: "play.fill") }
                         Capsule().frame(width: 21, height: 1)
                         Text(work.categoryName).tracking(1.5)
                     }.font(.system(size: 12, weight: .medium)).lineLimit(1)
@@ -166,7 +167,7 @@ private struct YunYuPoster: View {
             YunYuFavoriteButton(work: work, service: service, onImage: true, hovered: hovered || focused).padding(inset)
         }
         .onHover { hovered = $0 }
-        .accessibilityLabel("查看壁纸，" + work.title + "，" + work.categoryName)
+        .accessibilityLabel("查看壁纸，" + work.title + "，" + work.categoryName + "，" + work.mediaLabel)
     }
 }
 
@@ -200,7 +201,7 @@ struct YunYuWorkGrid: View {
 
     var body: some View {
         let minimum = min(width, works.count == 2 && width >= 720 ? 344 : (width < 620 ? 192 : 240))
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: minimum), spacing: 15)], spacing: 21) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: minimum), spacing: 14)], spacing: 14) {
             ForEach(works) { work in
                 YunYuWorkTile(work: work, service: service, open: open)
             }

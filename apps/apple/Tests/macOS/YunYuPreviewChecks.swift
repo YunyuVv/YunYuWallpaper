@@ -4,6 +4,43 @@ import SwiftData
 
 /// 只读本机样图，在测试目录模拟大量缓存条目，不访问线上接口或正式素材库。
 enum YunYuPreviewChecks {
+    /// 用两页混合目录验证视频跨页查找、双版本筛选、预览顺序以及窄窗布局。
+    static func media(root: URL, images: [URL], snapshots: GallerySnapshots) async throws {
+        let base = URL(string: "http://127.0.0.1:1")!
+        let cache = YunYuDiskCache(root: root.appending(path: "media"))
+        let token = await cache.revision
+        let service = YunYuCatalogService(base: base, cache: cache)
+        let store = YunYuCatalogStore()
+        let list = "api/v1/wallpapers?target=desktop&limit=24"
+        let directory = URL(string: "api/v1/categories?target=desktop&limit=24", relativeTo: base)!.absoluteURL
+        await cache.store(Data(#"{"items":[]}"#.utf8), for: directory, revision: token)
+        var works: [[String: Any]] = []
+        for (index, image) in images.prefix(3).enumerated() {
+            let url = base.appending(component: "media-\(index).png")
+            await cache.store(try Data(contentsOf: image), for: url, revision: token)
+            works.append(["id": "work-\(index)", "title": image.deletingPathExtension().lastPathComponent,
+                          "category_name": "风景", "thumbnail_url": url.absoluteString,
+                          "has_image": index != 1, "has_video": index != 0])
+        }
+        let first = try JSONSerialization.data(withJSONObject: ["items": [works[0]], "next_cursor": "next"])
+        let second = try JSONSerialization.data(withJSONObject: ["items": [works[1], works[2]]])
+        await cache.store(first, for: URL(string: list, relativeTo: base)!.absoluteURL, revision: token)
+        await cache.store(second, for: URL(string: list + "&cursor=next", relativeTo: base)!.absoluteURL, revision: token)
+        store.show(.library)
+        let dynamic = YunYuGalleryContent(store: store, service: service, onApply: { _ in }, mediaType: .video)
+        try await snapshots.save(dynamic, name: "yunyu-media-video", width: 420, height: 460, dark: true, delay: 1200)
+        precondition(store.failure == nil && !store.canLoadMore && store.items.count == 3, "动态壁纸应继续查找下一页")
+        let videos = store.items.filter { $0.matches(.video) }
+        let stills = store.items.filter { $0.matches(.image) }
+        precondition(videos.map(\.id) == ["work-1", "work-2"] && stills.map(\.id) == ["work-0", "work-2"])
+        var preview = YunYuPreview(videos[1], in: videos)
+        preview.move(1, busy: false)
+        precondition(preview.current.id == "work-1")
+        let all = YunYuGalleryContent(store: store, service: service, onApply: { _ in })
+        try await snapshots.save(all, name: "yunyu-media-all", width: 960, height: 500, dark: false)
+        print("图片、动态、双版本作品、跨页匹配与预览顺序检查通过")
+    }
+
     /// 先让本地不可用地址返回失败，再向独立缓存写入正常结果，验证原条件和游标下可继续浏览。
     static func retry(root: URL, image: URL, snapshots: GallerySnapshots) async throws {
         let base = URL(string: "http://127.0.0.1:1")!

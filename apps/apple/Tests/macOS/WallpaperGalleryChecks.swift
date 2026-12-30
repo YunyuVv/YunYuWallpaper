@@ -66,7 +66,7 @@ struct WallpaperGalleryChecks {
         defer { CurrentWallpaperStore.shared.clear() }
         try await snapshots.save(ContentView(), name: "discover", width: 1200, height: 760, dark: true)
         try await snapshots.save(ContentView(), name: "narrow", width: 720, height: 670, dark: false)
-        try await checkSidebar(snapshots, catalog: configuration)
+        try await checkNavigation(snapshots, catalog: configuration)
         try await checkScrollLayout(snapshots, items: items)
         let selected = items[1]
         selected.tags = "湖泊,蓝色"
@@ -119,6 +119,7 @@ struct WallpaperGalleryChecks {
         }
         try await snapshots.save(PexelsWallpapersView(store: pexels), name: "pexels", width: 620, height: 560, dark: false)
         try YunYuCatalogChecks.offline()
+        try await YunYuPreviewChecks.media(root: root, images: items.map(\.fileURL), snapshots: snapshots)
         try await YunYuPreviewChecks.retry(root: root, image: items[0].fileURL, snapshots: snapshots)
         try YunYuFavoriteChecks.persistence(root: root)
         try await YunYuFavoriteChecks.disk(root: root)
@@ -153,7 +154,7 @@ struct WallpaperGalleryChecks {
         print("离屏画廊检查完成，预览目录 \(destination.path)")
     }
 
-    /// 以纯图片素材库验证分类、空视频页及相册布局，规则只引用内存中的相册。
+    /// 验证分类和空视频页，旧规则仍然引用原来的素材范围。
     private static func checkLibrary(_ snapshots: GallerySnapshots, items: [MediaItem]) async throws {
         /// 共用正式页面，按分类分别渲染。
         func library(_ category: LibraryCategory, search: String = "") -> LibraryView {
@@ -163,6 +164,7 @@ struct WallpaperGalleryChecks {
                         category: .constant(category), showFavoritesOnly: .constant(false), favoritesPage: false,
                         onImport: {}, onApply: { _ in }, onShowDetail: { _ in })
         }
+        precondition(LibraryCategory.allCases == [.all, .image, .video])
         precondition(LibraryCategory(type: nil) == .all)
         precondition(LibraryCategory(type: .video) == .video && LibraryCategory.video.mediaType == .video)
         precondition(LibraryCategory(type: .image) == .image && LibraryCategory.image.mediaType == .image)
@@ -170,26 +172,33 @@ struct WallpaperGalleryChecks {
         try await snapshots.save(library(.image), name: "library-images", width: 420, height: 460, dark: true)
         try await snapshots.save(library(.image, search: "无匹配作品"), name: "library-no-results", width: 420, height: 460, dark: true)
         try await snapshots.save(library(.video), name: "library-videos-empty", width: 420, height: 460, dark: true)
-        try await snapshots.save(library(.albums), name: "albums-empty", width: 920, height: 580, dark: false)
         let context = snapshots.container.mainContext
         let album = Album(name: "日落时分", items: Array(items.prefix(5)))
         let rule = Rule(album: album)
         context.insert(album)
         context.insert(rule)
-        context.insert(Album(name: "远洋", items: [items.last!]))
-        context.insert(Album(name: "周末"))
         try context.save()
-        try await snapshots.save(library(.albums), name: "albums", width: 920, height: 580, dark: false)
-        let detail = AlbumDetailView(album: album, onBack: {}, onImport: {})
-        try await snapshots.save(detail, name: "album-detail", width: 920, height: 540, dark: false)
-        try await snapshots.save(detail, name: "album-detail-narrow", width: 420, height: 460, dark: true)
+        try await snapshots.save(RuleDetailView(rule: rule), name: "legacy-rule", width: 460, height: 650, dark: true)
+        let newRule = Rule()
+        try await snapshots.save(RuleDetailView(rule: newRule), name: "new-rule", width: 460, height: 650, dark: false)
+        precondition(newRule.album == nil)
         precondition(rule.album?.id == album.id && album.items.count == 5)
     }
 
     /// 仅使用独立偏好域。重建窗口读取上次布局，沉浸模式不能覆盖原来的选中色设置。
-    private static func checkSidebar(_ snapshots: GallerySnapshots, catalog: YunYuCatalogConfiguration) async throws {
+    private static func checkNavigation(_ snapshots: GallerySnapshots, catalog: YunYuCatalogConfiguration) async throws {
         let defaults = snapshots.defaults
-        let key = MainSidebarLayout.storageKey
+        let key = MainLayout.storageKey
+        precondition(key == "mainSidebarLayout" && MainLayout.immersive.rawValue == "compact")
+        let destinations = MainDestination.browsing + MainDestination.online + MainDestination.desktop
+        precondition(destinations == MainDestination.allCases, "每个页面都应有且仅有一个导航入口")
+        // 离屏窗口没有系统工具栏，单独检查宽窄两种标签及二级页面的选中样式。
+        try await snapshots.save(MainNavigation(selection: .constant(.discover), compact: false, overWallpaper: true),
+                                 name: "navigation", width: 460, height: 60, dark: false)
+        try await snapshots.save(MainNavigation(selection: .constant(.yunyu), compact: false),
+                                 name: "navigation-plain", width: 460, height: 60, dark: false)
+        try await snapshots.save(MainNavigation(selection: .constant(.rules), compact: true),
+                                 name: "navigation-compact", width: 260, height: 60, dark: true)
         precondition(defaults.object(forKey: key) == nil)
         defaults.set("compact", forKey: key) // 原仅图标偏好应直接进入沉浸模式
         defer {
@@ -197,7 +206,7 @@ struct WallpaperGalleryChecks {
             defaults.removeObject(forKey: "sidebarSelectionStyle")
         }
         try await snapshots.save(ContentView(catalog: catalog), name: "immersive", width: 1200, height: 760, dark: true) { view in
-            precondition(sidebarWidth(in: view) == 0, "沉浸模式不应占用原生侧栏")
+            precondition(mainScrollView(in: view, width: view.bounds.width) != nil, "主图应使用整个窗口宽度")
         }
         defaults.set("system", forKey: "sidebarSelectionStyle")
         try await snapshots.save(ContentView(catalog: catalog), name: "immersive-narrow", width: 720, height: 490, dark: false)
@@ -207,23 +216,49 @@ struct WallpaperGalleryChecks {
         try await snapshots.save(library, name: "immersive-library-short", width: 680, height: 340, dark: true)
         try await snapshots.save(SettingsView(catalog: catalog, page: .appearance, manageMedia: {}),
                                  name: "settings-immersive", width: 800, height: 560, dark: true)
-        precondition(defaults.string(forKey: key) == MainSidebarLayout.immersive.rawValue)
-        defaults.set(MainSidebarLayout.standard.rawValue, forKey: key)
+        precondition(defaults.string(forKey: key) == MainLayout.immersive.rawValue)
+        defaults.set(MainLayout.standard.rawValue, forKey: key)
         try await snapshots.save(ContentView(catalog: catalog), name: "standard", width: 1200, height: 760, dark: true) { view in
-            precondition((172...270).contains(sidebarWidth(in: view) ?? 0), "应恢复图文侧栏宽度")
+            precondition(mainScrollView(in: view, width: view.bounds.width) != nil, "主图应使用整个窗口宽度")
         }
         precondition(defaults.string(forKey: "sidebarSelectionStyle") == "system")
         print("标准与沉浸布局、旧偏好、明暗宽窄窗口与选中色偏好隔离检查通过")
     }
 
-    /// 四张静态图片仅生成一排缩略图。默认窗口扣掉工具栏后恰好处在滚动条显隐的临界点。
+    /// 四张静态图片只生成一排缩略图，用两种主图高度检查全宽滚动和顶部安全区。
     private static func checkScrollLayout(_ snapshots: GallerySnapshots, items: [MediaItem]) async throws {
         let stills = Array(items.filter { !$0.isFavorite && $0.type == .image }.prefix(4))
         precondition(stills.count == 4)
-        let discovery = DiscoverView(items: stills, busy: false, onImport: {}, onBrowse: { _, _ in },
-                                     onApply: { _ in }, onPreview: { _ in }, navigationInset: ImmersiveNavigation.clearance)
-        try await snapshots.save(discovery, name: "immersive-scroll-boundary", width: 1200, height: 708, dark: true,
-                                 verify: checkScrollWidth)
+        let video = MediaItem(type: .video, fileURL: stills[0].fileURL, width: 3840, height: 2160,
+                              duration: 67, frameRate: 60, sizeBytes: nil)
+        precondition(DiscoverView.summary(for: video) == "动态壁纸  ·  3840 × 2160  ·  1:07  ·  60 FPS")
+        video.duration = nil
+        video.frameRate = nil
+        precondition(DiscoverView.summary(for: video) == "动态壁纸  ·  3840 × 2160")
+        let width: CGFloat = 1200
+        for layout in [MainLayout.standard, .immersive] {
+            let immersive = layout == .immersive
+            let name = immersive ? "immersive" : "standard"
+            let discovery = DiscoverView(items: stills, busy: false, onImport: {}, onBrowse: { _, _ in },
+                                         onApply: { _ in }, onPreview: { _ in }, layout: layout)
+            try await snapshots.save(discovery, name: "\(name)-scroll-boundary", width: width, height: 708, dark: true,
+                                     verify: checkScrollWidth)
+            // 模拟原生标题栏，确保两种布局都不在工具栏下方留空。
+            let withToolbar = discovery.safeAreaInset(edge: .top, spacing: 0) {
+                Color.clear.frame(height: 52)
+            }
+            try await snapshots.save(withToolbar, name: "\(name)-toolbar", width: width, height: 760, dark: false) { view in
+                try await checkScrollWidth(in: view)
+                guard let scroll = mainScrollView(in: view, width: view.bounds.width) else {
+                    preconditionFailure("未找到发现页滚动区")
+                }
+                precondition(scroll.contentInsets.top == 0 && abs(scroll.bounds.height - view.bounds.height) < 1,
+                             "\(layout.title)的主图应覆盖顶部安全区")
+                if immersive {
+                    precondition((scroll.documentView?.frame.height ?? 0) > view.bounds.height, "沉浸模式下仍应能向下浏览")
+                }
+            }
+        }
         let library = LibraryView(selectionIDs: .constant([]), focusedItemID: .constant(nil), searchText: .constant(""),
                                   category: .constant(.all), showFavoritesOnly: .constant(false), favoritesPage: false,
                                   onImport: {}, onApply: { _ in }, onShowDetail: { _ in })
@@ -250,17 +285,6 @@ struct WallpaperGalleryChecks {
         if let scroll = view as? NSScrollView, abs(scroll.bounds.width - width) < 1 { return scroll }
         for child in view.subviews {
             if let scroll = mainScrollView(in: child, width: width) { return scroll }
-        }
-        return nil
-    }
-
-    /// 只检查离屏窗口中原生分栏的布局结果，避免只验证偏好值而遗漏界面没有更新的情况。
-    private static func sidebarWidth(in view: NSView) -> CGFloat? {
-        if let split = view as? NSSplitView, let sidebar = split.arrangedSubviews.first {
-            return split.isSubviewCollapsed(sidebar) ? 0 : sidebar.frame.width
-        }
-        for child in view.subviews {
-            if let width = sidebarWidth(in: child) { return width }
         }
         return nil
     }

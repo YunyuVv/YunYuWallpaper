@@ -7,9 +7,11 @@
 | `YunYuWallpaperMac` | My Mac，macOS 26.2 及以上 | `wallpaper` | [桌面端](macOS/README.md) · [应用入口](macOS/App/wallpaperApp.swift) · [版本配置](macOS/App/Version.xcconfig) |
 | `YunYuWallpaperMobile` | iPhone、iPad，iOS / iPadOS 18.0 及以上 | `YunYuWallpaper` | [移动端](iOS/README.md) · [应用入口](iOS/App/Library.swift) · [版本配置](iOS/App/Version.xcconfig) |
 
+两个应用在 Debug 和 Release 下共用 `com.biliww.yunyuwallpaper`。[project.yml](project.yml) 通过 `appBundleID` 统一维护这个标识，两个测试 Target 的标识独立。准备[通用购买](https://developer.apple.com/help/app-store-connect/create-an-app-record/add-platforms/)时，在同一个 App Store Connect 记录中添加 iOS 和 macOS 平台，分别上传各自的构建版本。仅发布 Mac 版不会显示 iPhone 和 iPad 支持。
+
 ## 代码归属
 
-- [Shared](Shared/README.md) 的模型、网络、缓存、图库状态、收藏环境值和 AppIcon 由两个应用直接编译。每个应用保留原来的 Bundle ID、模块名和数据目录。
+- [Shared](Shared/README.md) 的模型、网络、缓存、图库状态、收藏环境值和 AppIcon 由两个应用直接编译。两端保留独立的模块名和数据目录，收藏不会自动跨设备同步。
 - [macOS](macOS/) 独立管理桌面、窗口、菜单栏、本地素材与设置。菜单栏图标、主题色和本地化显示名仅打包到 Mac。
 - [iOS](iOS/) 负责设备规格、界面、相册和文件分享。空态直接引用[现有背景](../server/public/hills.jpg)，请保留仓库相对路径。
 - [Tests/macOS](Tests/macOS/) 配合 [scripts](scripts/) 独立编译，避免启动正式应用。[Tests/iOS](Tests/iOS/) 和 [Tests/iOSFlow](Tests/iOSFlow/) 分别属于单元测试和界面测试 Target。`GalleryLive` 是移动端独立联网测试 Scheme，使用条件见[移动端验证说明](iOS/README.md#构建与测试)。

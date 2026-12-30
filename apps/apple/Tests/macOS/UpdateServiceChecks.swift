@@ -6,11 +6,19 @@ import Foundation
 struct UpdateServiceChecks {
     /// 固定清单复现旧版误报，仓库清单另与本地构建对照，避免依赖线上发布进度。
     static func main() throws {
-        let fixture = Data(#"""
-        {"latest":{"version":"1.2.4","build":10300,"title":"测试","notes":"","pub_date":"2026-03-02",
-        "download_url":"https://example.invalid/test.dmg"},"minimum":{"version":"1.2.0","build":10200}}
-        """#.utf8)
-        let payload = try JSONDecoder().decode(UpdateService.UpdatePayload.self, from: fixture)
+        /// 用相同的版本和最低要求区分新旧安装包，避免只按版本号屏蔽正常更新。
+        func fixture(_ downloadURL: String) throws -> UpdateService.UpdatePayload {
+            let data = Data(#"""
+            {"latest":{"version":"1.2.4","build":10300,"title":"测试","notes":"","pub_date":"2026-03-02",
+            "download_url":"\#(downloadURL)"},"minimum":{"version":"1.2.0","build":10200}}
+            """#.utf8)
+            return try JSONDecoder().decode(UpdateService.UpdatePayload.self, from: data)
+        }
+        let legacy = try fixture("https://github.com/Idea-flow/wallpaper/releases/download/v1.2.4/wallpaper-1.2.4.dmg")
+        guard case .upToDate = UpdateService.evaluate(legacy, currentVersion: "1.0.0", currentBuild: "10300")
+        else { fatalError("重构版不应提示安装旧版 wallpaper.app") }
+
+        let payload = try fixture("https://github.com/YunyuVv/YunYuWallpaper/releases/download/v1.2.4/YunYuWallpaper-1.2.4.dmg")
         /// 未发现更新时两个入口都不应提供下载操作。
         func expectCurrent(_ version: String, _ build: String) {
             guard case .upToDate = UpdateService.evaluate(payload, currentVersion: version, currentBuild: build)
@@ -36,6 +44,7 @@ struct UpdateServiceChecks {
         expectUpdate("1.2.0", "10200", mandatory: false, title: "发现新版本 1.2.4")
         expectUpdate("1.2.0", "10199", mandatory: true, title: "发现新版本 1.2.4（需要更新）")
         expectUpdate("1.1.9", "99999", mandatory: true, title: "发现新版本 1.2.4（需要更新）")
+        expectUpdate("1.0.0", "10300", mandatory: true, title: "发现新版本 1.2.4（需要更新）")
 
         let app = Bundle(path: CommandLine.arguments[1])
         guard let version = app?.infoDictionary?["CFBundleShortVersionString"] as? String,

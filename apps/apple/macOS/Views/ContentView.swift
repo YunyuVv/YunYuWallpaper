@@ -1,10 +1,9 @@
-import AppKit // 使用 NSImage
 import AppKit // NSApp
 import SwiftUI // SwiftUI 界面
 import SwiftData // SwiftData 数据
 import UniformTypeIdentifiers // 文件类型识别
 
-// ContentView：主界面，包含侧栏、列表和详情预览
+// ContentView：主界面，统一管理顶部导航、列表和详情预览
 struct ContentView: View {
     let catalog: YunYuCatalogConfiguration
     @Binding var manageLibrary: Bool
@@ -14,54 +13,22 @@ struct ContentView: View {
         self.catalog = catalog
         _manageLibrary = manageLibrary
     }
-    @AppStorage("themeColorHex") private var themeColorHex = ThemeColor.system // 主题色
-    @AppStorage("sidebarSelectionStyle") private var sidebarSelectionStyle = "custom" // 侧栏选中样式
-    @AppStorage(MainSidebarLayout.storageKey) private var sidebarLayout: MainSidebarLayout = .standard
-    private var immersive: Bool { sidebarLayout == .immersive }
-    private var navigationInset: CGFloat { immersive ? ImmersiveNavigation.clearance : 0 }
-
-    // SidebarSection：以浏览、来源和桌面操作分组，日志在监控与诊断中查看。
-    enum SidebarSection: String, Identifiable {
-        case discover = "发现", favorites = "收藏", library = "我的壁纸"
-        case yunyu = "云屿图库", bing = "Bing 每日壁纸", pexels = "Pexels"
-        case recent = "最近使用", rules = "自动切换", seasonalDecoration = "季节装饰"
-
-        static let browsing: [Self] = [.discover, .yunyu, .library, .favorites]
-        static let online: [Self] = [.bing, .pexels]
-        static let desktop: [Self] = [.recent, .rules, .seasonalDecoration]
-
-        var id: String { rawValue }
-        var systemImage: String {
-            switch self {
-            case .discover: "safari"
-            case .favorites: "heart"
-            case .library: "photo.on.rectangle.angled"
-            case .yunyu: "cloud.sun"
-            case .bing: "globe.asia.australia"
-            case .pexels: "camera"
-            case .recent: "clock.arrow.circlepath"
-            case .rules: "arrow.triangle.2.circlepath"
-            case .seasonalDecoration: "leaf"
-            }
-        }
-    }
+    @AppStorage(MainLayout.storageKey) private var layout: MainLayout = .standard
+    @State private var compactNavigation = false
+    @State private var wallpaperBehindToolbar = false
 
     @Environment(\.modelContext) private var modelContext // SwiftData 上下文
     @Query(sort: \MediaItem.createdAt, order: .reverse) private var items: [MediaItem] // 素材列表
 
     @State private var selectionIDs: Set<UUID> = [] // 选中素材的 ID 集合
     @State private var focusedItemID: UUID? // 当前详情素材
-    @Query(sort: \Album.name, order: .forward) private var albums: [Album] // 相册列表
     @Query(sort: \Rule.priority, order: .reverse) private var rules: [Rule] // 规则列表
     @State private var selectedRuleID: UUID? // 选中规则 ID
     private var selectedRule: Rule? { rules.first { $0.id == selectedRuleID } } // 当前规则
-    @State private var sidebarSelection: SidebarSection = .discover // 当前侧栏选择
-    @State private var columnVisibility: NavigationSplitViewVisibility = .all // 列显示
+    @State private var destination: MainDestination = .discover
     @State private var showingImporter = false // 是否展示导入弹窗
     @State private var alertMessage: String? // 提示消息
     private let changes = WallpaperChanges.shared
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @State private var composition: FeaturedComposition?
     @State private var displayTarget = YunYuDisplayTarget()
     @State private var searchText = "" // 搜索文本
     @State private var libraryCategory: LibraryCategory = .all // 我的壁纸分类与收藏类型筛选
@@ -75,36 +42,42 @@ struct ContentView: View {
     @State private var isDownloadingUpdate = false // 下载中
     @State private var downloadProgress: Double = 0 // 下载进度
     @State private var didAutoCheckUpdate = false // 防止重复检查
-    @Environment(\.colorScheme) private var colorScheme // 亮/暗模式
     @State private var preview: GalleryPreview? // 打开时固定浏览顺序，收藏变化不打断切图
 
     var body: some View { // 主界面
-        Group {
-            if usesTwoColumnLayout { // 壁纸浏览和设置使用双栏
-                NavigationSplitView(columnVisibility: visibleColumns) {
-                    sidebarList // 侧栏
-                } detail: { // 右侧作为内容
-                    browsingPanel // 内容列
+        NavigationStack {
+            contentColumn
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .onPreferenceChange(WallpaperBehindToolbar.self) { wallpaperBehindToolbar = $0 }
+                .navigationTitle(destination.rawValue)
+                .toolbar(removing: .title)
+                .toolbar {
+                    ToolbarItem(placement: .navigation) {
+                        DesktopMenu(items: items, target: displayTarget, open: openDesktop)
+                    }
+                    ToolbarItem(placement: .principal) {
+                        MainNavigation(selection: $destination, compact: compactNavigation,
+                                       overWallpaper: destination == .discover && wallpaperBehindToolbar)
+                    }
+                    .sharedBackgroundVisibility(.hidden)
+                    if destination == .discover {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button(layout.switchTitle, systemImage: layout.switchIcon) {
+                                layout = layout.alternate
+                            }
+                            .help(layout.switchTitle)
+                        }
+                    }
                 }
-            } else { // 其余模块三栏
-                NavigationSplitView(columnVisibility: visibleColumns) { // 三栏布局
-                    sidebarList // 侧栏
-                } content: { // 中间栏内容
-                    // 规则列还要容纳悬浮导航，给名称和开关保留相同的可用宽度。
-                    browsingPanel
-                        .navigationSplitViewColumnWidth(min: 190 + navigationInset, ideal: 240 + navigationInset)
-                } detail: { // 右侧详情
-                    detailColumn // 详情列
-                }
-            }
         }
-        .onPreferenceChange(DiscoveryColor.self) { composition = $0 }
+        // 仅跨过宽度阈值时更新工具栏，拖动窗口时保留页面身份和搜索状态。
+        .onGeometryChange(for: Bool.self) { $0.size.width < 900 } action: { compactNavigation = $0 }
         .onChange(of: manageLibrary, initial: true) {
             guard manageLibrary else { return }
             manageLibrary = false
             browse(.library, type: nil)
         }
-        .dropDestination(for: URL.self, isEnabled: sidebarSelection == .discover || sidebarSelection == .library) { urls, _ in
+        .dropDestination(for: URL.self, isEnabled: destination == .discover || destination == .library) { urls, _ in
             let supported = urls.filter(Self.supportsDrop)
             guard !supported.isEmpty else {
                 alertMessage = "请拖入图片或视频文件。"
@@ -112,10 +85,7 @@ struct ContentView: View {
             }
             Task { await handleImport(.success(supported)) }
         }
-        .onChange(of: sidebarLayout) {
-            if !immersive { columnVisibility = .all }
-        }
-        .onChange(of: sidebarSelection) { old, _ in
+        .onChange(of: destination) { old, _ in
             if old == .library || old == .favorites { libraryCategory = .all }
             selectionIDs = []
             focusedItemID = nil
@@ -184,97 +154,7 @@ struct ContentView: View {
         }
     }
 
-    private var usesTwoColumnLayout: Bool {
-        sidebarSelection != .rules
-    }
-
-    /// 保持内容视图身份稳定，切换时只收起原生侧栏。规则页仍需显示规则列表和详情。
-    private var visibleColumns: Binding<NavigationSplitViewVisibility> {
-        guard immersive else { return $columnVisibility }
-        return .constant(usesTwoColumnLayout ? .detailOnly : .doubleColumn)
-    }
-
-    /// 悬浮导航属于内容区。发现页自己处理主图和控件，其余页面整体避开导航。
-    private var browsingPanel: some View {
-        contentColumn
-            .padding(.leading, sidebarSelection == .discover ? 0 : navigationInset)
-            .background {
-                if immersive { Color(nsColor: .windowBackgroundColor) }
-            }
-            .overlay(alignment: .leading) {
-                if immersive && preview == nil {
-                    ImmersiveNavigation(selection: $sidebarSelection, items: items, target: displayTarget,
-                                        accent: sidebarSelectionStyle == "custom" ? ThemeColor.color(from: themeColorHex) : Color(nsColor: .controlAccentColor),
-                                        openDesktop: openDesktop, showStandard: { sidebarLayout = .standard })
-                }
-            }
-    }
-
-    /// 由分栏可见性控制收起，保留原生列宽约束，便于从沉浸模式恢复。
-    private var sidebarList: some View {
-        sidebarContent.navigationSplitViewColumnWidth(min: 172, ideal: 202, max: 270)
-    }
-
-    @ViewBuilder
-    private var sidebarContent: some View {
-        if immersive {
-            Color.clear.toolbar(removing: .sidebarToggle)
-        } else {
-            VStack(spacing: 0) {
-                if sidebarSelectionStyle == "custom" {
-                    List { sidebarGroups }
-                } else {
-                    List(selection: $sidebarSelection) { sidebarGroups }
-                }
-                sidebarFooter
-            }
-            .listStyle(.sidebar)
-            .scrollContentBackground(.hidden)
-            .background {
-                if sidebarSelection == .discover, !reduceTransparency, let composition {
-                    let tone = Color(red: composition.red, green: composition.green, blue: composition.blue)
-                    LinearGradient(colors: [tone.opacity(colorScheme == .dark ? 0.32 : 0.21), .clear],
-                                   startPoint: .top, endPoint: .bottom)
-                }
-            }
-        }
-    }
-
-    /// 标准模式保留原来的设置与布局快捷入口。
-    private var sidebarFooter: some View {
-        HStack(spacing: 4) {
-            SettingsLink {
-                Label("设置", systemImage: "gearshape")
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 12).padding(.vertical, 6)
-                    .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .help("设置")
-            Button {
-                sidebarLayout = .immersive
-            } label: {
-                Label("切换到沉浸模式", systemImage: "chevron.left.2")
-                    .labelStyle(.iconOnly)
-                    .frame(width: 34, height: 30)
-                    .contentShape(.rect)
-            }
-            .buttonStyle(.borderless)
-            .help("切换到沉浸模式")
-        }
-        .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
-        .padding(10)
-    }
-
-    @ViewBuilder
-    private var sidebarGroups: some View {
-        sidebarRows(SidebarSection.browsing)
-        Section { sidebarRows(SidebarSection.online) } header: { sidebarHeading("在线探索") }
-        Section { sidebarRows(SidebarSection.desktop) } header: { sidebarHeading("桌面") }
-        DesktopSidebar(items: items, target: displayTarget, floating: false, open: openDesktop)
-    }
-
-    /// 两种导航进入同一个逐屏预览，空库沿用图库入口。
+    /// 顶部显示器菜单沿用逐屏预览，空库时打开图库。
     private func openDesktop(_ item: MediaItem?) {
         if let selected = item ?? items.first {
             preview = GalleryPreview(item: selected, in: items, desktop: true)
@@ -283,78 +163,32 @@ struct ContentView: View {
         }
     }
 
-    // sidebarHeading：分区标题在自定义深色侧栏中也保持可读。
-    private func sidebarHeading(_ title: String) -> some View {
-        Text(title).foregroundStyle(colorScheme == .dark ? Color.white.opacity(0.66) : Color.black.opacity(0.55))
-    }
-
-    // sidebarRows：两种选中风格共享相同的入口顺序。
-    private func sidebarRows(_ sections: [SidebarSection]) -> some View {
-        ForEach(sections) { section in
-            if sidebarSelectionStyle == "custom" {
-                Button { sidebarSelection = section } label: { sidebarRowLabel(section) }
-                    .buttonStyle(.plain)
-                    .listRowBackground(sidebarRowBackground(for: section))
-                    .listRowSeparator(.hidden)
-            } else {
-                sidebarRowLabel(section).tag(section)
-            }
-        }
-    }
-
-    // sidebarRowBackground：自定义模式用轻量底色标明当前位置。
-    private func sidebarRowBackground(for section: SidebarSection) -> some View {
-        let selected = sidebarSelection == section
-        return RoundedRectangle(cornerRadius: 9, style: .continuous)
-            .fill(ThemeColor.color(from: themeColorHex).opacity(selected ? (colorScheme == .dark ? 0.32 : 0.13) : 0))
-            .padding(.horizontal, 5).padding(.vertical, 2)
-    }
-
-    // sidebarRowLabel：自定义主题仅给图标上色，系统模式保留原生高亮。
-    private func sidebarRowLabel(_ section: SidebarSection) -> some View {
-        let selected = sidebarSelection == section
-        let text = colorScheme == .dark ? Color.white : Color.black
-        let accent = sidebarSelectionStyle == "custom" ? ThemeColor.color(from: themeColorHex) : text
-        return HStack(spacing: 11) {
-            Image(systemName: section.systemImage)
-                .frame(width: 19)
-                .foregroundStyle(selected ? accent : text.opacity(0.62))
-            Text(section.rawValue)
-                .fontWeight(selected ? .semibold : .regular)
-                .foregroundStyle(text.opacity(0.90))
-        }
-        .frame(maxWidth: .infinity, minHeight: 33, alignment: .leading)
-        .contentShape(.rect)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-
     // apply：发现、画廊和大图详情共用用户选择的目标和适配方式。
     private func apply(_ item: MediaItem) {
         applyWallpaper(for: item, fitMode: displayTarget.fitMode, screenID: displayTarget.screenID)
     }
 
     // browse：从发现分区进入完整列表时携带对应媒体类型。
-    private func browse(_ section: SidebarSection, type: MediaType?) {
+    private func browse(_ section: MainDestination, type: MediaType?) {
         libraryCategory = LibraryCategory(type: type)
-        sidebarSelection = section
+        destination = section
     }
 
     @ViewBuilder
     private var contentColumn: some View {
-        switch sidebarSelection {
+        switch destination {
         case .discover:
             DiscoverView(items: items, busy: changes.busy, onImport: { showingImporter = true },
                          onBrowse: browse, onApply: apply, onPreview: { preview = $0 }, previewOpen: preview != nil,
-                         navigationInset: navigationInset)
+                         layout: layout)
         case .library, .favorites:
             LibraryView(selectionIDs: $selectionIDs, focusedItemID: $focusedItemID, searchText: $searchText,
                         category: $libraryCategory, showFavoritesOnly: $showFavoritesOnly,
-                        favoritesPage: sidebarSelection == .favorites,
+                        favoritesPage: destination == .favorites,
                         yunYuTarget: displayTarget,
                         yunYuService: catalog.service,
                         onImport: { showingImporter = true }, onApply: apply, onShowDetail: { preview = $0 })
-                .id(sidebarSelection)
+                .id(destination)
                 .id(catalog.service.source)
         case .yunyu:
             YunYuGalleryView(service: catalog.service, onApply: apply,
@@ -369,7 +203,12 @@ struct ContentView: View {
                 applyWallpaper(for: item, fitMode: displayTarget.fitMode, screenID: screenID)
             }
         case .rules:
-            RulesView(selectedRuleID: $selectedRuleID) // 规则列表
+            // 自动切换只在页面内部划分规则列表和详情，主导航仍然驻留在工具栏。
+            HSplitView {
+                RulesView(selectedRuleID: $selectedRuleID)
+                    .frame(minWidth: 180, idealWidth: 220, maxWidth: 300)
+                detailColumn.frame(minWidth: 370, maxWidth: .infinity, maxHeight: .infinity)
+            }
         case .seasonalDecoration:
             SeasonalAtmosphereSettingsView() // 独立双栏季节装饰配置页
         }
@@ -377,7 +216,7 @@ struct ContentView: View {
 
     @ViewBuilder
     private var detailColumn: some View {
-        if let rule = selectedRule { RuleDetailView(rule: rule, albums: albums).padding() }
+        if let rule = selectedRule { RuleDetailView(rule: rule).padding() }
         else { ContentUnavailableView("请选择规则", systemImage: "clock.arrow.circlepath") }
     }
 

@@ -49,36 +49,54 @@ struct YunYuWorkTile: View {
     @FocusState private var focused: Bool
     @State private var hovered = false
 
+    /// 只在底边加渐变衬托文字，优先为作品名留出空间。
+    private var caption: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(work.title).font(.headline).layoutPriority(1)
+            Spacer(minLength: 0)
+            Text(work.categoryName).font(.caption).opacity(0.85)
+        }
+        .lineLimit(1)
+        .foregroundStyle(.white)
+        .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
+        .padding(.horizontal, 14).padding(.bottom, 12).padding(.top, 34)
+        .background(LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom))
+        .allowsHitTesting(false)
+    }
+
     var body: some View {
         Button { open(work) } label: {
-            VStack(alignment: .leading, spacing: 8) {
-                YunYuArtwork(url: work.thumbnailUrl, service: service)
-                    .overlay(alignment: .bottomLeading) {
-                        if galleryStyle {
-                            HStack(spacing: 6) {
-                                Image(systemName: "cloud")
-                                if hovered || focused { Text(work.title).lineLimit(1) }
-                            }
-                            .font(.caption.weight(.medium))
-                            .padding(.horizontal, 8).frame(height: 24)
-                            .background(.black.opacity(0.48), in: .capsule)
-                            .foregroundStyle(.white).padding(9)
-                        } else if work.hasVideo {
-                            Image(systemName: "play.fill").font(.caption)
-                                .padding(7).background(.black.opacity(0.45), in: .circle)
-                                .foregroundStyle(.white).padding(9)
+            YunYuArtwork(url: work.thumbnailUrl, service: service)
+                .overlay(alignment: .bottomLeading) {
+                    if galleryStyle {
+                        HStack(spacing: 6) {
+                            Image(systemName: "cloud")
+                            if hovered || focused { Text(work.title).lineLimit(1) }
                         }
-                    }
-                if !galleryStyle {
-                    HStack {
-                        Text(work.title).font(.headline).lineLimit(1)
-                        Spacer(minLength: 4)
-                        Text(work.categoryName).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                        .font(.caption.weight(.medium))
+                        .padding(.horizontal, 8).frame(height: 24)
+                        .background(.black.opacity(0.48), in: .capsule)
+                        .foregroundStyle(.white).padding(9)
+                    } else {
+                        caption
                     }
                 }
-            }.contentShape(.rect)
+                .overlay(alignment: .topLeading) {
+                    if !galleryStyle && work.hasVideo {
+                        Label(work.hasImage ? "图片 · 动态" : "动态", systemImage: "play.fill")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 9).frame(height: 23)
+                            .background(.black.opacity(0.56), in: .capsule)
+                            .padding(10)
+                    }
+                }
+                .clipShape(.rect(cornerRadius: 12))
+                .contentShape(.rect(cornerRadius: 12))
         }
-        .buttonStyle(.plain).accessibilityLabel(work.title + "，" + work.categoryName)
+        .buttonStyle(.plain)
+        .accessibilityLabel(work.title + "，" + work.categoryName + "，" + work.mediaLabel)
+        .help(work.title)
         .focused($focused)
         .overlay(alignment: .topTrailing) {
             YunYuFavoriteButton(work: work, service: service, onImage: true, hovered: hovered || focused).padding(9)
