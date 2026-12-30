@@ -106,8 +106,8 @@ jobs:
           APP_VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP_PATH/Contents/Info.plist")
           test "$APP_VERSION" = "$RELEASE_VERSION"
           # 两种构建机都必须产出同时支持 Apple 芯片和 Intel 的应用。
-          lipo -verify_arch arm64 "$APP_PATH/Contents/MacOS/$APP_NAME"
-          lipo -verify_arch x86_64 "$APP_PATH/Contents/MacOS/$APP_NAME"
+          lipo "$APP_PATH/Contents/MacOS/$APP_NAME" -verify_arch arm64
+          lipo "$APP_PATH/Contents/MacOS/$APP_NAME" -verify_arch x86_64
           echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
 
           # Prepare a temporary read-write image
