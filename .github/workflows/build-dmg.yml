@@ -7,8 +7,8 @@ on:
   push:
     branches: [ "main" ]
     paths:
-      # 只有工程文件中的 MARKETING_VERSION 能触发新版本发布。
-      - 'apps/macos/wallpaper.xcodeproj/project.pbxproj'
+      # 只监听 Mac 的版本配置，避免移动端升级触发桌面发布。
+      - 'apps/apple/macOS/App/Version.xcconfig'
   workflow_dispatch:
 
 jobs:
@@ -28,10 +28,14 @@ jobs:
           BEFORE: ${{ github.event.before }}
         shell: bash
         run: |
-          project=apps/macos/wallpaper.xcodeproj/project.pbxproj
-          # 两套构建配置应当共用一个三段式版本号，比较整个 push 而非最后一个提交。
+          project=apps/apple/macOS/App/Version.xcconfig
+          # 读取两种构建配置共用的 Mac 版本，首次迁移时从推送前的旧工程取基准。
           read_marketing_version() {
-            git show "$1:$project" | awk '/^[[:space:]]*MARKETING_VERSION = / {sub(/;$/, "", $3); print $3}' | sort -u
+            local file="$project"
+            if [[ "$1" != HEAD ]] && ! git cat-file -e "$1:$file" 2>/dev/null; then
+              file=apps/macos/wallpaper.xcodeproj/project.pbxproj
+            fi
+            git show "$1:$file" | awk '/^[[:space:]]*MARKETING_VERSION = / {sub(/;$/, "", $3); print $3}' | sort -u
           }
           current=$(read_marketing_version HEAD)
           previous=0.0.0
@@ -73,8 +77,8 @@ jobs:
         run: |
           # 保留 Release 优化，分文件编译以避开 Swift 6.3.3 全模块生成 IR 时的崩溃。
           xcodebuild \
-            -project apps/macos/wallpaper.xcodeproj \
-            -scheme wallpaper \
+            -project apps/apple/YunYuWallpaper.xcodeproj \
+            -scheme YunYuWallpaperMac \
             -destination 'platform=macOS' \
             -configuration Release \
             -derivedDataPath build \

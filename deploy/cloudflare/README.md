@@ -16,7 +16,19 @@ pnpm --filter @wallpaper/server preview:cloudflare
 
 ## 自动部署
 
-[GitHub Actions](../../.github/workflows/worker.yml) 负责 [main 相关推送](../README.md#main-自动发布)和手动补发。无需另开 Workers Builds。工作流串行发布，先执行类型检查、测试、OpenNext 构建和契约比对，再用 Wrangler `versions upload` 上传版本、`versions deploy` 将流量切到本次返回的版本 ID。仅发布已有 Worker 的应用及绑定，域名、触发器和数据库迁移单独管理。
+正式发布统一走 Git。推送到 `main` 且命中[发布路径](../README.md#main-自动发布)后，[GitHub Actions 的 Deploy Worker](../../.github/workflows/worker.yml) 自动构建并发布到 Cloudflare。只改文档或客户端不会触发。无需另开 Workers Builds。
+
+1. 在仓库根目录完成[本地验证](../../AGENTS.md#3-开发与验证)，核对本次变更、已有暂存内容和待推送提交。只提交发布所需的文件，包含新增源码、共享包和契约变更。
+2. 在 `main` 上执行 `git commit` 后用 `git push origin main` 推送。用以下命令找到本次提交对应的运行记录，将 `<run-id>` 替换为该记录的 ID。
+
+```sh
+gh run list --workflow worker.yml --commit "$(git rev-parse HEAD)"
+gh run watch <run-id> --exit-status
+```
+
+3. 确认工作流成功并验收本次改动的线上功能。未触发时核对分支、提交 SHA 和路径。失败时检查日志，修复代码后重新提交、推送。不要从本机直接上传 Worker 或切换生产流量。
+
+工作流串行发布，先执行类型检查、测试、OpenNext 构建和契约比对，再用 Wrangler `versions upload` 上传版本、`versions deploy` 将流量切到本次返回的版本 ID。仅发布已有 Worker 的应用及绑定，域名、触发器和数据库迁移单独管理。
 
 GitHub 的 `cloudflare-production` 环境只允许 `main` 分支。仅上传步骤读取两个环境密钥。
 
@@ -26,7 +38,6 @@ GitHub 的 `cloudflare-production` 环境只允许 `main` 分支。仅上传步�
 ```sh
 jq -ce '{account_id,name,main,assets,compatibility_date,compatibility_flags,workers_dev,preview_urls,d1_databases,r2_buckets,services,vars:{MEDIA_BASE_URL:.vars.MEDIA_BASE_URL,R2_ACCOUNT_ID:.vars.R2_ACCOUNT_ID,R2_BUCKET:.vars.R2_BUCKET},routes}' localDocs/wrangler.production.json |
   gh secret set WORKER_BINDINGS_JSON --env cloudflare-production
-gh workflow run worker.yml --ref main
 ```
 
 发布后工作流访问首页、后台、健康接口和契约。若上传后验收失败，先核实当前流量版本，工作流不会自动回退。需要回退时通过 Cloudflare 的 Deployments 选择已验证的兼容版本，再修复主分支。数据库和对象内容不会随代码回退。
@@ -46,14 +57,13 @@ gh workflow run worker.yml --ref main
 
 先按[操作指南](操作指南.md)核对 WAF、R2 和签名权限，再启用 CDN。用 Worker Secrets 设置随机 `ADMIN_PASSWORD`（至少 16 位）、仅限目标桶的只读 `R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY`。网页写入走绑定。仅在需要 CLI 发布时单独设置 `PUBLISH_TOKEN`。不设置 `DATABASE_URL`。不要把凭据写入配置或文档。
 
-以下命令从根目录运行。迁移和部署会修改线上环境，仅在已确认目标、权限和备份后执行。后续升级前先核对 [D1 迁移](../../apps/server/db/README.md)，本地开发继续使用默认配置。
+以下命令仅用于独立的 [D1 迁移](../../apps/server/db/README.md)和本地构建预演。迁移会修改线上数据，仅在已确认目标、权限和备份后执行。常规代码发布走[自动部署](#自动部署)。
 
 ```sh
 pnpm --dir apps/server exec wrangler d1 migrations list DB --remote --config ../../localDocs/wrangler.production.json
 pnpm --dir apps/server exec wrangler d1 migrations apply DB --remote --config ../../localDocs/wrangler.production.json
 pnpm build:cloudflare
 pnpm --dir apps/server exec wrangler deploy --dry-run --config ../../localDocs/wrangler.production.json
-pnpm --dir apps/server exec wrangler deploy --config ../../localDocs/wrangler.production.json
 ```
 
 用项目的构建命令确保 OpenAPI 契约复制到 ASSETS。上线检查包含管理员登录、匿名访问拒绝、数据库读取、`/openapi.yaml` 内容、预览缓存、签名下载和过期拒绝。生产禁用模拟桶路由。

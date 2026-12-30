@@ -269,11 +269,40 @@ paths:
             schema:
               type: object
               required: [action]
-              description: edit 与 changeStatus 必须传 version。replace、delete 和 organize 在顶层传 db_id 和 updated_at_ms。create 与 replace 传完整 item。字段随 action 严格校验。
+              if:
+                properties:
+                  action: { const: addTarget }
+              then:
+                required: [id, db_id, updated_at_ms, target, original, assets]
+                properties:
+                  original:
+                    properties:
+                      mime_type: { pattern: '^image/' }
+                  status: false
+                  item: false
+                  tags: false
+                  collections: false
+                  category: false
+              description: edit 与 changeStatus 必须传 version。addTarget、replace、delete 和 organize 在顶层传 db_id 和 updated_at_ms。create 与 replace 传完整 item。字段随 action 严格校验。
               properties:
-                action: { type: string, enum: [checkImages, create, replace, edit, organize, changeStatus, delete, saveGroup, removeGroup] }
+                action: { type: string, enum: [checkImages, create, addTarget, replace, edit, organize, changeStatus, delete, saveGroup, removeGroup] }
                 id: { $ref: '#/components/schemas/Slug' }
                 item: { $ref: '#/components/schemas/Manifest' }
+                target: { $ref: '#/components/schemas/Device' }
+                original: { $ref: '#/components/schemas/File' }
+                assets:
+                  type: array
+                  minItems: 2
+                  maxItems: 40
+                  description: addTarget 只传待追加设备的静态规格。每项 target 与顶层一致，含一个 thumbnail 和至少一个 image，追加后全作品最多 40 项。
+                  items:
+                    allOf:
+                      - $ref: '#/components/schemas/Asset'
+                      - type: object
+                        required: [target]
+                        properties:
+                          target: { $ref: '#/components/schemas/Device' }
+                          role: { enum: [thumbnail, preview, image] }
                 hashes: { type: array, minItems: 1, maxItems: 80, items: { type: string, pattern: '^[a-f0-9]{64}$' } }
                 version:
                   type: object

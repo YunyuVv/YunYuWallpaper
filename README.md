@@ -1,6 +1,6 @@
 # 云屿壁纸 · YunYu Wallpaper
 
-云屿壁纸支持图片和视频壁纸、多屏独立设置、自动切换与季节装饰。macOS 客户端使用 SwiftUI，图库服务使用 Next.js。各客户端独立构建，服务端使用 pnpm 工作区。仅开发 macOS 时无需安装 Node.js。
+云屿壁纸支持图片和视频壁纸、多屏独立设置、自动切换与季节装饰。macOS 与 iPhone、iPad 客户端共用一个 SwiftUI 工程，图库服务使用 Next.js。各客户端独立构建，服务端使用 pnpm 工作区。仅开发 macOS 时无需安装 Node.js。
 
 [文档导航](docs/README.md) · [产品设计](docs/产品设计/README.md) · [技术架构](docs/技术架构/README.md) · [接口](docs/API接口/README.md) · [部署运维](deploy/README.md) · [知识库](docs/知识库/README.md)
 
@@ -8,22 +8,24 @@
 
 | 目录 | 用途 | 当前状态 |
 | --- | --- | --- |
-| [apps/macos](apps/macos/README.md) | SwiftUI 壁纸客户端、独立测试和检查脚本 | 默认连接正式图库，支持[更改服务地址](apps/macos/README.md#云屿图库地址)，使用 [Xcode 打开](apps/macos/wallpaper.xcodeproj) |
+| [apps/apple](apps/apple/README.md) | 一个 Xcode 工程、两个原生应用 Target | [macOS](apps/apple/macOS/README.md) · [iPhone 与 iPad](apps/apple/iOS/README.md) · [共享图库](apps/apple/Shared/README.md) |
 | [apps/server](apps/server/README.md) | Next.js 服务 | [访客网站](docs/产品设计/README.md#访客网站)、[管理后台](docs/产品设计/管理后台/README.md)、图库和发布接口 |
-| [Windows](apps/windows/) · [iOS](apps/ios/) · [Android](apps/android/) | 各平台原生客户端 | 预留目录，尚未初始化平台工程 |
+| [Windows](apps/windows/) · [Android](apps/android/) | 各平台原生客户端 | 预留目录，尚未初始化平台工程 |
 | [packages/api-contracts](packages/api-contracts/openapi.yaml) | 多端接口定义 | OpenAPI 图库与发布契约 |
-| [apple-core](packages/apple-core/) · [media-processing](packages/media-processing/) · [storage](packages/storage/) | Apple 公共逻辑、媒体处理与存储 | 共享静态图规格与主色采样，其他模块预留 |
+| [media-processing](packages/media-processing/) · [storage](packages/storage/) | 媒体处理与存储 | 媒体工具共享静态图规格与主色采样，存储模块预留 |
 | [tools/admin](tools/admin/) | [yunyu-wallpaper-admin](.agents/skills/yunyu-wallpaper-admin/SKILL.md) | [Agent 后台管理](docs/API接口/Agent后台管理.md)，从根目录运行 `pnpm -s admin --help` |
 | [tools](tools/) | [图片](tools/image/) · [视频](tools/video/) · [生图](tools/generate/) · [发布](tools/publish/) | 静态图多尺寸生成、作品检查、R2 发布和本地旧文件清理 |
 | [deploy](deploy/README.md) | [1Panel](deploy/1panel/README.md) · [Docker](deploy/docker/) · [Cloudflare Workers](deploy/cloudflare/) | 镜像发布、编排、验证及客户端安装 |
 
-### macOS
+### Apple 客户端
 
 ```sh
-open apps/macos/wallpaper.xcodeproj
+open apps/apple/YunYuWallpaper.xcodeproj
 ```
 
-在 Xcode 选择 `wallpaper` scheme 和 My Mac，构建产物为 `YunYuWallpaper.app`。Bundle ID 为 `com.biliww.yunyuwallpaper`，旧测试版数据不自动迁入，详见[安装与更新](deploy/macos/README.md)。命令行构建及各项检查见 [macOS 开发指南](apps/macos/AGENTS.md)，其中命令从 `apps/macos/` 执行。
+- Mac 选择 `YunYuWallpaperMac` 和 My Mac。最低 macOS 26.2，构建产物为 `YunYuWallpaper.app`。详见[更改图库地址](apps/apple/macOS/README.md#云屿图库地址)与[安装和更新](deploy/macos/README.md)。
+- iPhone 和 iPad 选择 `YunYuWallpaperMobile` 和 iOS 18 及以上设备或模拟器。详见[浏览与保存](docs/产品设计/iOS/README.md)和[签名说明](apps/apple/iOS/README.md)。
+- 两端在 `apps/apple/` 运行[构建和检查](apps/apple/README.md#构建和检查)。移动端联网测试单独使用 `GalleryLive`。
 
 ### Next.js
 

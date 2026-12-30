@@ -5,6 +5,7 @@ import { Check, ChevronDown, Clock3, Download, Heart, Link2, LoaderCircle, Monit
 import Link from "next/link";
 import { wallpaperPath } from "./routes";
 import { download, size, type Asset, type Detail, type Work } from "./catalog";
+import { DevicePreview } from "./device-preview";
 import s from "./gallery.module.css";
 
 /** 以本机时间预览桌面，只有打开时钟时才启动计时器。 */
@@ -20,7 +21,7 @@ function Clock() {
   </div>;
 }
 
-/** 使用预览文件铺满画面，不在浏览和翻图时加载原件。 */
+/** 首页铺满画面，详情在模拟屏幕内裁切，同一作品只使用公开预览文件。 */
 export function Stage({ detail, home, liked, toggle, notify, focus, close, remember }: {
   detail: Detail; home: boolean; remember: () => void; liked: boolean; toggle: (item: Work) => void;
   notify: (message: string) => void; focus: boolean; close: () => void;
@@ -32,12 +33,31 @@ export function Stage({ detail, home, liked, toggle, notify, focus, close, remem
   const [selected, setSelected] = useState("");
   const [busy, setBusy] = useState(false);
   const menu = useRef<HTMLDetailsElement>(null);
+  const image = useRef<HTMLImageElement>(null);
   const assets = detail.assets;
   const preview = assets.find(a => a.role === "preview" || a.role === "video_cover");
   const versions = assets.filter(a => a.role === "image" || a.role === "video")
     .sort((a, b) => b.width * b.height - a.width * a.height);
   const current = versions.find(a => a.sha256 === selected) ?? versions[0];
   const src = preview && !previewFailed ? preview.url : detail.thumbnail_url;
+
+  useEffect(() => {
+    const element = image.current;
+    if (!element) return;
+    /** 直达详情时图片可能早于 React 加载完成，缓存命中和后续事件共用同一判断。 */
+    function resolveImage() {
+      if (element!.naturalWidth) setReady(true);
+      else if (preview && !previewFailed) { setReady(false); setPreviewFailed(true); }
+      else notify("当前图片无法显示");
+    }
+    if (element.complete) { resolveImage(); return; }
+    element.addEventListener("load", resolveImage);
+    element.addEventListener("error", resolveImage);
+    return () => {
+      element.removeEventListener("load", resolveImage);
+      element.removeEventListener("error", resolveImage);
+    };
+  }, [src, focus, preview, previewFailed, notify]);
 
   useEffect(() => {
     /** 点选菜单外区域时收起规格列表。 */
@@ -71,13 +91,16 @@ export function Stage({ detail, home, liked, toggle, notify, focus, close, remem
     finally { setBusy(false); }
   }
 
+  const picture = src && <img key={src} ref={image} className={s.picture} src={src} alt={detail.title} fetchPriority="high" />;
+
   return <section className={s.stage} data-focus={focus} aria-label="壁纸预览" style={{ backgroundColor: detail.dominant_color ?? undefined }}>
-    {(!ready || focus) && <img className={s.base} src={detail.thumbnail_url} alt="" />}
-    {src && <img className={s.picture} src={src} alt={detail.title} fetchPriority="high"
-      onLoad={() => setReady(true)} onError={() => {
-        if (preview && !previewFailed) setPreviewFailed(true);
-        else notify("当前图片无法显示");
-      }} />}
+    {(!home || !ready || focus) && <img className={s.base} src={detail.thumbnail_url} alt="" />}
+    {(home || focus) && picture}
+    {!focus && <div className={s.shade} />}
+    {!home && <DevicePreview src={src} ready={ready} hidden={focus}>
+      {!ready && <img src={detail.thumbnail_url} alt="" />}
+      {!focus && picture}
+    </DevicePreview>}
     {focus ? <>
       {showClock && <Clock />}
       <div className={s.hideTools}>
@@ -85,7 +108,6 @@ export function Stage({ detail, home, liked, toggle, notify, focus, close, remem
         <button className={s.circle} aria-label="退出预览" title="退出预览" onClick={close}><X /></button>
       </div>
     </> : <>
-      <div className={s.shade} />
       <div className={s.caption} aria-live="polite">
         <Link className={s.category} href={"/categories/" + detail.category} prefetch={false}>{detail.category_name}</Link>
         <h1>{home ? <Link href={wallpaperPath(id)} prefetch={false} onNavigate={remember}>{detail.title}</Link> : detail.title}</h1>

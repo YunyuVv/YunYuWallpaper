@@ -4,19 +4,19 @@
 
 应用文件是 `YunYuWallpaper.app`，简体中文显示「云屿壁纸」。安装包按 `YunYuWallpaper-<版本号>.dmg` 命名。升级时先退出旧版，将新应用拖到「应用程序」。早期文件名为 `wallpaper.app`，两者可能同时存在，启动时确认打开的是新版本。
 
-在「设置 → 系统」中开启「开机自启」后，[AutoLaunchService](../../apps/macos/wallpaper/Services/AutoLaunchService.swift)向系统注册主应用。如果系统要求批准，在 macOS 系统设置的登录项中允许该应用。等待批准期间，客户端会显示未启用。
+在「设置 → 通用」中开启「登录时打开」后，[AutoLaunchService](../../apps/apple/macOS/App/AutoLaunchService.swift)向系统注册主应用。如果系统要求批准，在 macOS 系统设置的登录项中允许该应用。等待批准期间，客户端会显示未启用。
 
 ## 更新来源
 
-- [AppBrand](../../apps/macos/wallpaper/Models/AppBrand.swift)提供默认的 [JSON 版本清单](../../version/version.json)。同一 Bundle ID 内已保存的更新地址保持不变，可从「设置 → 更新 → 高级选项」查看。
-- [UpdateService](../../apps/macos/wallpaper/Services/UpdateService.swift)检查版本并下载更新包，下载后可在 Finder 中查看。安装由用户完成。早期 Sparkle 与静默替换方案见[历史归档](../../docs/历史归档/README.md)。
-- [工程配置](../../apps/macos/wallpaper.xcodeproj/project.pbxproj)中的 `MARKETING_VERSION` 对应清单的 `version`，`CURRENT_PROJECT_VERSION` 对应正整数 `build`。Debug 和 Release 保持一致。同版本补发时提高构建号。发布前在 `apps/macos/` 按[构建指南](../../apps/macos/AGENTS.md)构建并运行 `bash scripts/check-updates.sh`，核对应用包和仓库清单输出。
-- 推送 `main` 时，[主工作流](../../.github/workflows/build-dmg.yml)仅在 `project.pbxproj` 改动时检查版本。Debug 和 Release 的三段式 `MARKETING_VERSION` 必须一致，且高于整次推送前的版本和已有的全部 `vX.Y.Z` 标签。仅修改 Swift 文件或提高构建号不会自动打包。失败且尚未打标签时，可以从 Actions 手动选择 main 补发，仍会检查已有标签。
-- macOS 构建使用 Release 优化和分文件编译，核对应用包版本后创建对应提交的 GitHub Release。[备用工作流](../../.github/workflows/build-dmg-back.yml)仍使用独立的 `main-back` 分支。更新清单前核对实际 Release 的版本、文件名、下载地址和文件元数据。旧版下载链接指向原仓库已发布的文件，不能只按新品牌批量替换。
-- [本地构建](../../apps/macos/README.md)使用无签名配置。构建成功和 DMG 完整性检查不能替代分发签名、公证及安装验证。
+- [AppBrand](../../apps/apple/macOS/App/AppBrand.swift)提供默认的 [JSON 版本清单](../../version/version.json)。同一 Bundle ID 内已保存的更新地址保持不变，可从「设置 → 高级 → 更新地址」查看。
+- [UpdateService](../../apps/apple/macOS/Services/UpdateService.swift)检查版本并下载更新包，下载后可在 Finder 中查看。安装由用户完成。早期 Sparkle 与静默替换方案见[历史归档](../../docs/历史归档/README.md)。
+- [Mac 版本配置](../../apps/apple/macOS/App/Version.xcconfig)中的 `MARKETING_VERSION` 对应清单的 `version`，`CURRENT_PROJECT_VERSION` 对应正整数 `build`。Debug 和 Release 保持一致。同版本补发时提高构建号。发布前在 `apps/apple/` 按[构建指南](../../apps/apple/AGENTS.md)构建并运行 `bash scripts/check-updates.sh`，核对应用包和仓库清单输出。
+- 推送 `main` 时，[主工作流](../../.github/workflows/build-dmg.yml)仅在 `apps/apple/macOS/App/Version.xcconfig` 改动时检查版本，首次迁移从推送前的旧工程读取基准。移动端版本独立维护。Debug 和 Release 的三段式 `MARKETING_VERSION` 必须一致，且高于整次推送前的版本和已有的全部 `vX.Y.Z` 标签。仅修改 Swift 文件或提高构建号不会自动打包。失败且尚未打标签时，可以从 Actions 手动选择 main 补发，仍会检查已有标签。
+- macOS 从[统一工程](../../apps/apple/YunYuWallpaper.xcodeproj)选择 `YunYuWallpaperMac`，使用 Release 优化和分文件编译，核对应用包版本后创建对应提交的 GitHub Release。[备用工作流](../../.github/workflows/build-dmg-back.yml)仍使用独立的 `main-back` 分支。更新清单前核对实际 Release 的版本、文件名、下载地址和文件元数据。旧版下载链接指向原仓库已发布的文件，不能只按新品牌批量替换。
+- [本地构建](../../apps/apple/macOS/README.md)使用无签名配置。构建成功和 DMG 完整性检查不能替代分发签名、公证及安装验证。
 
 ## 测试版标识与数据目录
 
 当前 Bundle ID 为 `com.biliww.yunyuwallpaper`。启动前退出仍在运行的旧版本。即使文件同名，使用旧标识 `com.biliww.wallpaper` 的测试版与当前版本也分别保存偏好与数据。新版首次启动时使用空素材库，按需重新导入素材、添加收藏和配置规则。使用开机自启或窗口跟随时，检查新应用的登录项与辅助功能权限。
 
-在「设置 → 性能 → 监控与诊断」核对[应用数据路径](../../docs/技术架构/macOS/README.md#应用标识与数据目录)。数据库应为 `~/Library/Application Support/YunYuWallpaper/default.store`。首次启动不会读取旧沙盒或用户级 `Application Support/default.store`。不要按通用文件名删除数据库。清理旧版前先确认实际归属，保护外部文件，检查各屏幕和桌面空间是否仍引用旧素材或季节合成图。
+在「设置 → 高级 → 监控与诊断」核对[应用数据路径](../../docs/技术架构/macOS/README.md#应用标识与数据目录)。数据库应为 `~/Library/Application Support/YunYuWallpaper/default.store`。首次启动不会读取旧沙盒或用户级 `Application Support/default.store`。不要按通用文件名删除数据库。清理旧版前先确认实际归属，保护外部文件，检查各屏幕和桌面空间是否仍引用旧素材或季节合成图。

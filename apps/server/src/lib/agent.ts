@@ -55,6 +55,7 @@ export async function agentCommand(db: CatalogStore, raw: unknown, scopes: Reado
       requireScope(scopes, "wallpaper:write");
       if (data.status === "published") requireScope(scopes, "wallpaper:publish");
       break;
+    case "addTarget":
     case "organize":
     case "replace":
     case "edit": {
@@ -65,7 +66,7 @@ export async function agentCommand(db: CatalogStore, raw: unknown, scopes: Reado
       const [work] = await db.query<{status: string}>([
         "SELECT status FROM wallpapers WHERE slug=? AND id=? AND updated_at_ms=?", id, version.db_id, version.updated_at_ms]);
       if (!work) throw new ApiError(409, "作品已变化，请刷新");
-      if (data.action !== "organize" && data.status !== work.status) throw new ApiError(400, "请单独执行上下架");
+      if ("status" in data && data.status !== work.status) throw new ApiError(400, "请单独执行上下架");
       if (work.status === "published") requireScope(scopes, "wallpaper:publish");
       break;
     }

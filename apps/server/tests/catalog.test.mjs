@@ -684,3 +684,91 @@ test("Agent 只读查询不签名，草稿权限无法上架、改动已公开�
   await assert.rejects(agentCommand(db, { action: "organize", id: work.slug, db_id,
     updated_at_ms: published.updated_at_ms, tags: [], collections: [], category: "nature" }, write), { status: 403 });
 });
+
+/** 以当前数据库版本制作仅含一个设备的静态追加命令。 */
+function targetCommand(db, target, digit) {
+  const { id: db_id, updated_at_ms } = db.sql.prepare("SELECT id,updated_at_ms FROM wallpapers WHERE slug='hills'").get();
+  const original = { ...file, sha256: digit.repeat(64) };
+  const image = { ...photo, ...original, target };
+  return { action: "addTarget", id: item.slug, db_id, updated_at_ms, target, original,
+    assets: [{ ...image, role: "thumbnail", variant: "small" }, image] };
+}
+
+test("网页与 Agent 依次追加手机和平板，保持桌面编号、原件、时间、状态和关联", async t => {
+  const db = fixture(t);
+  const work = { ...item, description: "保留", dominant_color: "#88ccff", assets: item.assets.slice(0, 2) };
+  db.upload(work);
+  await publish(db, work);
+  for (const kind of ["tags", "collections"]) {
+    await changeLibrary(db, { action: "saveGroup", kind, id: "sky", name: "天空", visible: true, order: 0 });
+  }
+  const { id, db_id, updated_at_ms } = targetCommand(db, "phone", "b");
+  await changeLibrary(db, { action: "organize", id, db_id, updated_at_ms, tags: ["sky"], collections: ["sky"] });
+  const before = db.sql.prepare("SELECT * FROM wallpapers").get();
+  const desktop = db.sql.prepare("SELECT * FROM wallpaper_assets WHERE target='desktop' ORDER BY id").all();
+  const phone = targetCommand(db, "phone", "b");
+  await assert.rejects(changeLibrary(db, phone), { status: 409 });
+  db.upload({ slug: id, ...phone });
+  await changeLibrary(db, phone);
+  await assert.rejects(changeLibrary(db, phone), { status: 409 });
+  await assert.rejects(changeLibrary(db, targetCommand(db, "phone", "c")), /已有版本/);
+  const tablet = targetCommand(db, "tablet", "c");
+  db.upload({ slug: id, ...tablet });
+  const write = new Set(["wallpaper:read", "wallpaper:write"]);
+  await assert.rejects(agentCommand(db, tablet, write), { status: 403 });
+  await agentCommand(db, tablet, new Set([...write, "wallpaper:publish"]));
+  const after = db.sql.prepare("SELECT * FROM wallpapers").get();
+  assert.ok(after.updated_at_ms > before.updated_at_ms);
+  assert.deepEqual({ ...after, updated_at_ms: before.updated_at_ms }, { ...before });
+  assert.deepEqual(db.sql.prepare("SELECT * FROM wallpaper_assets WHERE target='desktop' ORDER BY id").all(), desktop);
+  assert.equal(db.sql.prepare("SELECT COUNT(*) AS n FROM retired_assets").get().n, 0);
+  const [saved] = (await library(db, new URLSearchParams({ id }), base)).items;
+  assert.deepEqual(saved.tags, ["sky"]);
+  assert.deepEqual(saved.collections, ["sky"]);
+  for (const [target, hash] of [["desktop", file.sha256], ["phone", phone.original.sha256], ["tablet", tablet.original.sha256]]) {
+    const result = await detail(db, id, new URLSearchParams({ target }), base);
+    assert.equal(result.assets.length, 2);
+    assert.ok(result.assets.every(a => a.sha256 === hash && a.url.includes("/" + target + "/")));
+  }
+});
+
+test("追加拒绝混合设备、缺图、视频、越权字段及对象核验期间发生的并发编辑", async t => {
+  const db = fixture(t);
+  db.upload(item);
+  await publish(db, item);
+  const phone = targetCommand(db, "phone", "b");
+  db.upload({ slug: item.slug, ...phone });
+  for (const patch of [{ status: "draft" }, { title: "改名" }, { target: "tablet" }, { assets: [phone.assets[0]] },
+    { assets: [...phone.assets, ...item.assets] }, { assets: [...phone.assets, { ...video, target: "phone" }] },
+    { assets: [...phone.assets, phone.assets[1]] }, { original: { ...file, mime_type: "video/mp4" } }]) {
+    await assert.rejects(changeLibrary(db, { ...phone, ...patch }), { name: "ZodError" });
+  }
+  await assert.rejects(changeLibrary(db, { ...phone, original: file }), { status: 409 });
+  const racing = { ...db, async batch(statements) {
+    db.sql.exec("UPDATE wallpapers SET updated_at_ms=updated_at_ms+1,title='并发修改'");
+    await db.batch(statements);
+  } };
+  await assert.rejects(changeLibrary(racing, phone), { status: 409 });
+  assert.equal(db.sql.prepare("SELECT title FROM wallpapers").get().title, "并发修改");
+  assert.equal(db.sql.prepare("SELECT COUNT(*) AS n FROM wallpaper_assets").get().n, item.assets.length);
+});
+
+test("单桶追加复用各自原件，草稿和下架作品不自动发布", async t => {
+  const previous = process.env.R2_BUCKET;
+  process.env.R2_BUCKET = "test-bucket";
+  t.after(() => { if (previous === undefined) delete process.env.R2_BUCKET; else process.env.R2_BUCKET = previous; });
+  const db = fixture(t);
+  const desktop = { ...item, assets: item.assets.slice(0, 2) };
+  db.upload(desktop);
+  await publish(db, desktop);
+  for (const [status, target, digit] of [["draft", "phone", "b"], ["archived", "tablet", "c"]]) {
+    db.sql.prepare("UPDATE wallpapers SET status=?").run(status);
+    const command = targetCommand(db, target, digit);
+    db.upload({ slug: item.slug, ...command });
+    await agentCommand(db, command, new Set(["wallpaper:read", "wallpaper:write"]));
+    const row = db.sql.prepare("SELECT object_key FROM wallpaper_assets WHERE target=? AND role='image'").get(target);
+    assert.equal(row.object_key, originalKey(item.slug, command.original));
+    assert.equal(db.sql.prepare("SELECT status FROM wallpapers").get().status, status);
+    assert.equal((await list(db, new URLSearchParams({ target }), base)).items.length, 0);
+  }
+});

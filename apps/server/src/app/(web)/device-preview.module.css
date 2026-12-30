@@ -1,0 +1,237 @@
+/* 可用高度由详情页的导航和底部作品信息决定。机身尺寸同时受宽高限制。 */
+.preview:not([hidden]) {
+  --ease:cubic-bezier(.32,.72,0,1);
+  position:relative;
+  display:grid;
+  grid-template-rows:minmax(0,1fr) auto 48px;
+  justify-items:center;
+  width:100%;
+  min-height:0;
+  flex:1;
+}
+.area {
+  position:relative;
+  container-type:size;
+  width:100%;
+  min-height:0;
+  margin-bottom:clamp(16px,3.4vh,42px);
+  pointer-events:none;
+  user-select:none;
+}
+.scene {
+  --ratio:1.6;
+  --w:min(75cqw,calc(92cqh * var(--ratio)));
+  --h:calc(var(--w) / var(--ratio));
+  --bezel:clamp(4px,1.65cqmin,11px);
+  --radius:clamp(6px,3.1cqmin,24px);
+  --rim:clamp(1px,.45cqmin,3px);
+  --round:var(--radius);
+  --shadow:0 2cqh 4cqh -1.5cqh #010712b3;
+  --metal:linear-gradient(134deg,#e1e5ea,#777f88 30%,#a6acb2 63%,#3e454e 91%,#c3c9d0);
+  position:absolute;
+  inset:0;
+}
+.frame,.companion,.book {
+  position:absolute;
+  left:50%;
+  top:50%;
+  transform:translate(-50%,-50%);
+  width:calc(var(--w) + 2 * var(--bezel));
+  height:calc(var(--h) + 2 * var(--bezel));
+  border-radius:var(--round);
+}
+.frame,.companion,.skin,.cover {
+  background:var(--metal);
+  box-shadow:var(--shadow),inset 0 0 0 .5px #f4f6fa99;
+}
+.frame::before,.companion::before,.skin::before,.cover::before {
+  content:"";
+  position:absolute;
+  inset:var(--rim);
+  border-radius:inherit;
+  background:#101114;
+}
+.glass {position:absolute;inset:var(--bezel);overflow:hidden;border-radius:inherit}
+.glass img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;display:block}
+.camera {
+  position:absolute;
+  top:calc((var(--bezel) + var(--rim)) / 2);
+  left:50%;
+  width:clamp(2px,.58cqmin,4px);
+  aspect-ratio:1;
+  border-radius:50%;
+  background:radial-gradient(circle at 65% 35%,#46556a,#142135 55%,#080a0c);
+  transform:translate(-50%,-50%);
+}
+.base,.stand {position:absolute;opacity:0;transition:opacity .18s,scale .32s var(--ease);scale:.85 0;transform-origin:top}
+.scene[data-device=laptop] {--round:var(--radius) var(--radius) .55cqmin .55cqmin}
+.scene[data-device=laptop] .frame {top:48%}
+.scene[data-device=laptop] .base,.scene[data-device=monitor] .stand {opacity:1;scale:1;transition-delay:.17s}
+.base {
+  height:max(5px,2.45cqh);
+  left:-11.5%;
+  right:-11.5%;
+  top:calc(100% - 1px);
+  border-radius:3px 3px 8% 8% / 3px 3px 85% 85%;
+  background:linear-gradient(#dddfe1,#b3b7bc 22%,#75787d 31%,#bec1c4 47%,#696b6d 81%,#282c30);
+  box-shadow:0 1.3cqh 1.5cqh -.5cqh #0009;
+}
+.base::after {
+  content:"";
+  position:absolute;
+  left:44%;
+  width:12%;
+  height:32%;
+  background:linear-gradient(#636669,#979b9e);
+  border-radius:0 0 50% 50%;
+}
+.scene[data-device=monitor] {--w:min(92cqw,calc(81cqh * var(--ratio)));--radius:1.6cqmin}
+.scene[data-device=monitor] .frame {top:44%}
+.stand {top:100%;width:7%;left:46.5%;height:13%;background:linear-gradient(#4c5159,#b2b5b9 75%,#757d86)}
+.stand::after {
+  content:"";
+  position:absolute;
+  left:-120%;
+  width:340%;
+  bottom:0;
+  height:max(3px,9%);
+  background:linear-gradient(#c5c8ca,#767d82);
+  border-radius:4px;
+}
+.scene[data-device=phone] {--radius:5cqmin}
+.scene[data-device=phone] .camera {top:calc(var(--bezel) + 4%);background:#101114;width:24%;height:3.4%;border-radius:30px}
+.scene[data-device=tablet] {--ratio:1.43;--w:min(92cqw,calc(92cqh * var(--ratio)));--bezel:clamp(5px,2.4cqmin,14px)}
+.scene[data-device=tablet][data-layout=portrait] {--ratio:.7}
+
+/* 并排共用底边，横屏宽度与竖屏高度相同，裁切中心一致。 */
+.scene[data-device=tablet][data-layout=both] {
+  --unit:min(52cqw,92cqh);
+  --gap:min(3cqw,5cqh);
+  --w:var(--unit);
+  --h:calc(var(--unit) * .7);
+  --bezel:clamp(4px,1.9cqmin,11px);
+}
+.scene[data-device=tablet][data-layout=both] .frame {
+  left:calc(50% - (var(--h) + var(--gap)) / 2 - var(--bezel));
+  top:calc(50% + var(--unit) * .15);
+}
+.companion {
+  width:calc(var(--h) + 2 * var(--bezel));
+  height:calc(var(--w) + 2 * var(--bezel));
+  left:calc(50% + (var(--w) + var(--gap)) / 2 + var(--bezel));
+  opacity:0;
+  visibility:hidden;
+  scale:.88;
+  transition:opacity .35s,scale .55s var(--ease);
+}
+.companion[data-visible=true] {opacity:1;visibility:visible;scale:1;transition-delay:.11s}
+
+/* 每扇显示完整屏幕的对应区间。只有活动的两扇开启 3D，保持铰链在内侧。 */
+.scene:is([data-device=duo],[data-device=tri]) {
+  --ratio:1.4;
+  --w:min(89cqw,calc(88cqh * var(--ratio)));
+  --radius:clamp(9px,4.2cqmin,36px);
+}
+.book {perspective:max(900px,440cqh)}
+.panel {
+  position:absolute;
+  inset:0 auto 0 0;
+  width:calc(100% / var(--panels));
+  transform-style:preserve-3d;
+}
+.panel:first-child {transform-origin:right;z-index:2}
+.panel:nth-child(2) {left:calc(100% / var(--panels))}
+.panel:nth-child(3) {left:calc(200% / var(--panels));transform-origin:left;z-index:1}
+.front,.cover,.metal {
+  position:absolute;
+  inset:0;
+  backface-visibility:hidden;
+  overflow:hidden;
+}
+.front {box-shadow:var(--shadow)}
+.front [data-glare] {
+  position:absolute;
+  inset:0;
+  opacity:0;
+  background:linear-gradient(105deg,#09122699,#f8fbff52 36%,#0a162985 85%);
+}
+.panel:first-child .front {border-radius:var(--radius) 0 0 var(--radius)}
+.panel:last-child .front {border-radius:0 var(--radius) var(--radius) 0}
+.skin {position:absolute;top:0;bottom:0;width:calc(var(--panels) * 100%);border-radius:var(--radius);box-shadow:none}
+.cover,.metal {opacity:0;transform:rotateY(180deg) translateZ(1px);border-radius:var(--radius)}
+.cover::after {
+  content:"";
+  position:absolute;
+  top:4%;
+  left:44%;
+  width:12%;
+  height:max(2px,.8%);
+  background:#0b0d11;
+  border-radius:12px;
+}
+.metal {
+  display:grid;
+  place-items:center;
+  background:linear-gradient(130deg,#969da9,#616c7e 55%,#333e52);
+  box-shadow:inset 0 0 0 1px #bdc8d7;
+}
+.metal img {width:25%;opacity:.6;filter:grayscale(1);border-radius:24%}
+
+/* 独立的选中底色，不改变按钮宽度。第二行控件预留高度，切换时舞台不跳动。 */
+.bar,.extras {display:flex;align-items:center;font-size:14px;font-weight:500}
+.bar {
+  position:relative;
+  padding:5px;
+  border-radius:32px;
+  background:#ffffff0d;
+  border:1px solid #ffffff30;
+  gap:2px;
+}
+.bar::before {
+  content:"";
+  position:absolute;
+  inset:5px auto 5px 0;
+  width:var(--size);
+  transform:translateX(var(--offset));
+  border-radius:24px;
+  background:linear-gradient(130deg,#56a4ff,#2564eb);
+  box-shadow:inset 0 1px #ffffff36,0 3px 14px #2467ea24;
+  transition:width .38s var(--ease),transform .38s var(--ease);
+}
+.preview .bar button,.preview .extras button {
+  position:relative;
+  gap:6px;
+  white-space:nowrap;
+  border-radius:24px;
+  color:#c5ccda;
+  padding:0 14px;
+  height:36px;
+}
+.preview .bar button[role=switch] {gap:0}
+.toggle {width:25px;height:14px;border-radius:14px;background:#ffffff29;border:1px solid #ffffff30;margin-right:6px}
+.toggle::after {content:"";display:block;width:10px;height:10px;border-radius:50%;background:currentColor;margin:1px;transition:transform .3s var(--ease)}
+.bar [aria-checked=true] .toggle::after {transform:translateX(11px)}
+.divider {width:1px;height:18px;background:#ffffff30;margin:0 5px}
+.preview .bar button:is([aria-pressed=true],[aria-checked=true],:hover),.preview .extras button:hover {color:#fff}
+.extras {gap:4px;font-size:13px;font-variant-numeric:tabular-nums;align-self:center;color:#c5ccda}
+.preview .extras button,.extras span {height:30px;padding:0 13px;line-height:30px}
+.preview .extras button[aria-pressed=true],.preview .extras button:hover {color:white;background:#ffffff1a}
+@media(max-width:680px) {
+  .area {margin-bottom:22px}
+  .scene {--w:min(74cqw,calc(91cqh * var(--ratio)));--bezel:clamp(4px,1.3cqmin,7px)}
+  .bar {padding:4px;gap:0;font-size:13px}
+  .bar::before {top:4px;bottom:4px}
+  .preview .bar button {padding:0 clamp(7px,2vw,13px);gap:4px;height:38px}
+  .divider {margin:0 3px}
+  .long {display:none}
+}
+@media(max-width:480px) {
+  .preview .bar button {flex-direction:column;gap:4px;line-height:1;height:52px;font-size:12px;min-width:17vw;padding:0 4px}
+  .preview .bar button[role=switch] {gap:6px}
+  .toggle {margin-right:0}
+  .bar,.bar button,.bar::before {border-radius:18px}
+  .scene[data-device=tablet][data-layout=both] {--unit:min(50cqw,91cqh)}
+}
+@media(prefers-reduced-motion:reduce) {
+  .bar::before,.toggle::after {transition:none}
+}

@@ -3,6 +3,7 @@ import { ArrowRight, Check, ChevronLeft, ChevronRight, Columns2, Copy, ExternalL
   HardDrive, Images, LayoutGrid, List, Maximize2, Monitor, Pencil, Play, Plus, RefreshCw,
   Scan, Search, SlidersHorizontal, Smartphone, Tablet, X } from "lucide-react";
 import type { Library, Work } from "@/lib/admin";
+import { missingTargets } from "./editor";
 import { devices, message, Modal, options, request, sources, states, usePreference } from "./shared";
 
 export const emptyFilters = { status: "", category: "", type: "", target: "", q: "" };
@@ -15,7 +16,7 @@ export type Filters = typeof emptyFilters;
 type Props = {
   library: Library; filters: Filters; filter: (patch: Partial<Filters>) => void; clear: () => void;
   search: string; setSearch: (value: string) => void; page: number; setPage: (value: number) => void;
-  uploadMany: () => void; manageMany: () => void; reload: () => void; loading: boolean; edit: (work: Work) => void; done: (text: string) => void; create: () => void;
+  uploadMany: () => void; manageMany: () => void; reload: () => void; loading: boolean; edit: (work: Work, addDevice?: boolean) => void; done: (text: string) => void; create: () => void;
 };
 /** 只把正式分发文件作为可选规格。 */
 type Asset = Work["assets"][number];
@@ -134,6 +135,7 @@ function Details({ work, variants, library, done, edit }: Pick<Props, "library" 
       </div>
       <h1>{work.title}</h1>
       <p className="byline">#{work.db_id} <span>·</span> {group?.name} <span>·</span> {sources[work.source_type]}</p>
+      {missingTargets(work).length > 0 && <button className="text" disabled={busy} onClick={() => edit(work, true)}><Plus />添加设备版本</button>}
       {variants.length > 1 && <select aria-label="选择分发规格" value={index}
         onChange={e => { setIndex(+e.target.value); setCopied(""); setColors([]); }}>
         {variants.map((a, i) => <option key={i} value={i}>{devices[a.target]} · {a.role === "video" ? "视频" : "图片"} · {a.variant}</option>)}

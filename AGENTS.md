@@ -10,21 +10,22 @@
 ## 2. 仓库布局
 
 - [仓库入口](README.md)说明各端状态和运行命令。进入子项目后同时遵守该目录的开发指南。
-- `apps/macos/` 是现有 SwiftUI 客户端，修改前阅读[macOS 指南](apps/macos/AGENTS.md)。保持旧版本使用的 `version/version.json` 地址不变。
-- `apps/server/` 是 Next.js 服务。Windows、iOS、Android 分别位于 `apps/windows/`、`apps/ios/`、`apps/android/`，按实际开发需要初始化平台工程。
+- `apps/apple/` 是 macOS、iPhone 和 iPad 共用的 Xcode 工程，修改前阅读[Apple 客户端指南](apps/apple/AGENTS.md)。保持旧版本使用的 `version/version.json` 地址不变。
+- `apps/server/` 是 Next.js 服务。Windows、Android 分别位于 `apps/windows/`、`apps/android/`，按实际开发需要初始化平台工程。
 - `packages/` 保存接口契约和共享实现，`tools/` 放命令行入口。依赖本地文件系统或原生编解码器的任务在本地或容器执行，避免被 Workers 路由导入。
 - 操作云屿图库时先读项目级 [yunyu-wallpaper-admin](.agents/skills/yunyu-wallpaper-admin/SKILL.md) 与[管理手册](docs/API接口/Agent后台管理.md)。从根目录用 `pnpm -s admin`，默认本地、写命令默认预演。核对环境与授权后再执行，禁止在对话或 Git 中记录令牌。修改管理命令时同步检查 Skill、API 契约和 `node --test tools/admin/admin.test.mjs`。
 - `assets/` 管理品牌设计源文件。生成壁纸后按[壁纸生产与归档规范](docs/知识库/壁纸生产/壁纸生产流程与模型选择.md)将全部候选与实际成品放进本地 `壁纸素材/` 并维护目录内的 `README.md` 索引。该目录由 Git 忽略，不提交或打入应用和服务镜像。
 
 ## 3. 开发与验证
 
-- 针对改动端执行本地检查。macOS 进入 `apps/macos/` 按子项目指南构建和验证。服务端在根目录运行 `pnpm check:server`、`pnpm test:server` 和 `pnpm build:server`，涉及 Workers 时另运行 `pnpm build:cloudflare`。
+- 针对改动端执行本地检查。Apple 客户端进入 `apps/apple/` 按子项目指南构建和验证。服务端在根目录运行 `pnpm check:server`、`pnpm test:server` 和 `pnpm build:server`，涉及 Workers 时另运行 `pnpm build:cloudflare`。
 - 所有修改执行 `git diff --check`，并检查新增文件的空白和路径。只改文档时核对链接即可。构建、运行、发布分开汇报，不能用编译通过代替真实验收。
 
 ## 4. 操作与数据安全
 
 - 修改前查看工作区，保留已有暂存和未暂存改动。保持最小差异，不做无关的 reset、checkout 或批量格式化。
 - 未明确要求不提交、推送、合并、发布或部署。已授权的开发和必要本地验证直接执行。
+- 用户要求部署 Cloudflare 时，按[自动部署流程](deploy/cloudflare/README.md#自动部署)验证并仅提交本次发布相关改动，推送到 `origin/main`，由 GitHub Actions 构建并发布 Worker。按提交 SHA 跟踪工作流并验收线上功能。不得从本机直接发布或切换生产流量，流水线失败时排查并通过 Git 流程修复。
 - 保留旧偏好和素材库兼容逻辑，不擅改数据库路径、关系或偏好键，不擅自搬移、重建或清空数据库。
 - 删除前用 `rg` 查仓库引用，必要时检查已知依赖。数据库迁移、破坏性批量替换或删除前做好必要备份。
 - 不擅改系统权限、正式偏好、用户素材库或当前壁纸。验证优先用独立偏好域、临时数据和测试窗口。

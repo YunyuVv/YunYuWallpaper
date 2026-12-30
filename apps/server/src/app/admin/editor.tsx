@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ImagePlus, Upload } from "lucide-react";
+import { ImagePlus, Plus, Upload } from "lucide-react";
 import type { Group, Kind, Library, Work } from "@/lib/admin";
 import type { Manifest } from "@/lib/manifest";
 import { prepare, transfer, type Prepared } from "./media";
@@ -86,8 +86,17 @@ function Specs({ asset, color }: { asset: Manifest["assets"][number]; color?: st
     {asset.duration_ms && <> · {(asset.duration_ms / 1000).toFixed(1)} 秒 · {asset.video_codec} · {asset.frame_rate} fps</>}</p>;
 }
 
-/** 作品编辑器只在新建或明确替换时处理文件，保存按钮决定草稿或上架状态。 */
-export function Editor({ work, library, done, close, many }: Actions & { work?: Work; library: Library; many: (files: File[]) => void }) {
+/** 只列出尚无资源的设备，避免通过添加入口覆盖已有版本。 */
+export function missingTargets(work: Work) {
+  return (Object.keys(devices) as (keyof typeof devices)[]).filter(key => !work.assets.some(a => a.target === key));
+}
+
+/** 新建、替换和追加共用文件处理。追加单独提交，不携带作品资料或上下架操作。 */
+export function Editor({ work, library, done, close, many, addDevice }: Actions & { work?: Work; addDevice?: boolean; library: Library; many: (files: File[]) => void }) {
+  const available = work ? missingTargets(work) : [];
+  const [adding, setAdding] = useState(!!addDevice);
+  const [targetDevice, setTargetDevice] = useState(available[0]);
+  const [modified, setModified] = useState(false);
   const [file, setFile] = useState<File>();
   const [prepared, setPrepared] = useState<Prepared>();
   const [busy, setBusy] = useState("");
@@ -112,7 +121,7 @@ export function Editor({ work, library, done, close, many }: Actions & { work?: 
   function choose(files: FileList | null) {
     if (!files?.length || busy) return;
     if (!work && files.length > 1) many(Array.from(files));
-    else if (files.length > 1) setError("替换时请选择一个文件");
+    else if (files.length > 1) setError("请选择一个文件");
     else select(files[0]);
   }
   /** 文件变化后重建全部规格，不沿用旧摘要。 */
@@ -124,14 +133,33 @@ export function Editor({ work, library, done, close, many }: Actions & { work?: 
     try {
       if (work && !next.type.startsWith("image/")) throw new Error("请选择静态图片");
       const data = await prepare(next, library.singleBucket);
+      if (adding && work?.assets.some(a => a.sha256 === data.original.sha256))
+        throw new Error("请选择该设备专用的图片");
       setPrepared(data);
       setFile(next);
       if (!work) setTitle(next.name.replace(/\.[^.]+$/, "").slice(0, 160));
     } catch (e) { setError(message(e)); } finally { setBusy(""); }
   }
+  /** 追加只上传选定设备的资源，使用打开作品时的版本防止并发覆盖。 */
+  async function append(current: Work) {
+    if (!file || !prepared || !available.includes(targetDevice)) return;
+    setError("");
+    setBusy("正在保存…");
+    try {
+      const { original, assets } = await transfer(file, prepared, current.id, targetDevice, progress);
+      await request("library", "POST", { action: "addTarget", id: current.id, db_id: current.db_id,
+        updated_at_ms: current.updated_at_ms, target: targetDevice, original, assets });
+      done("已添加" + devices[targetDevice] + "版");
+    } catch (e) { setError(message(e)); setBusy(""); }
+  }
+  /** 文件全部传完才进入登记阶段。 */
+  function progress(i: number, total: number) {
+    setBusy(i === total ? "正在登记…" : "上传中 " + (i + 1) + " / " + total);
+  }
   /** 逐个传输，失败保留文件和表单供原地重试。 */
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (adding && work) return append(work);
     const form = new FormData(event.currentTarget);
     const status = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") || work?.status || "draft";
     if (status === "archived" && work?.status === "published" && !confirm("确认下架这件壁纸？")) return;
@@ -166,8 +194,7 @@ export function Editor({ work, library, done, close, many }: Actions & { work?: 
         if (!file || !prepared) throw new Error("请先选择文件");
         const slug = work?.id ?? String(form.get("slug") || prepared.slug);
         const target = work?.assets[0].target ?? form.get("target") as keyof typeof devices;
-        const uploaded = await transfer(file, prepared, slug, target, (i, total) =>
-          setBusy(i === total ? "正在登记…" : "上传中 " + (i + 1) + " / " + total));
+        const uploaded = await transfer(file, prepared, slug, target, progress);
         const operation = work ? { action: "replace", db_id: work.db_id, updated_at_ms: work.updated_at_ms } : { action: "create" };
         await request("library", "POST", { ...operation, ...links, item: { ...common, ...uploaded, category: { slug: group.slug, name: group.name } } });
       }
@@ -175,25 +202,37 @@ export function Editor({ work, library, done, close, many }: Actions & { work?: 
     } catch (e) { setError(message(e)); setBusy(""); }
   }
   const disabled = !!busy || (!work && !prepared);
-  return <Modal wide title={work ? "编辑壁纸" : "上传壁纸"} close={close} busy={!!busy}>
+  return <Modal wide title={adding ? "添加设备版本" : work ? "编辑壁纸" : "上传壁纸"} close={close} busy={!!busy}>
     <form onSubmit={save}>
       <div className="editor">
         <section className="file">
-          <Preview file={file} work={file ? undefined : work} />
+          <Preview file={file} work={file || adding ? undefined : work} />
           {prepared && <Specs asset={prepared.resources.at(-1)!.meta} color={prepared.color} />}
           {prepared && prepared.resources.length > 3 && <small className="specs">{prepared.resources
             .filter(r => r.meta.role === "image").map(r => r.meta.variant.replace("x", " × ")).join(" · ")}</small>}
-          {(!work || replaceable) && <label className={file || work ? "replace" : "drop"} onDragOver={e => e.preventDefault()}
+          {(!work || replaceable || adding) && <label className={file || (work && !adding) ? "replace" : "drop"} onDragOver={e => e.preventDefault()}
             onDrop={e => { e.preventDefault(); choose(e.dataTransfer.files); }}>
-            {file || work ? <><Upload />{file ? "重新选择" : "替换图片"}</> : <><ImagePlus /><strong>选择或拖入壁纸</strong><small>图片或视频 · 最大 32 MiB</small></>}
+            {file || (work && !adding) ? <><Upload />{file ? "重新选择" : "替换图片"}</> : <><ImagePlus /><strong>选择或拖入壁纸</strong><small>{adding ? "静态图片" : "图片或视频"} · 最大 32 MiB</small></>}
             <input type="file" multiple={!work} disabled={!!busy} accept={"image/jpeg,image/png,image/avif,image/webp" + (work ? "" : ",video/mp4,video/webm,video/quicktime")}
               onChange={e => { choose(e.target.files); e.target.value = ""; }} />
           </label>}
-          {work && file && <button type="button" disabled={!!busy} onClick={() => {
+          {work && !file && !adding && available.length > 0 && <button type="button" className="bordered"
+            disabled={!!busy} onClick={() => {
+              if (modified) { setError("请先保存资料修改，再添加设备版本"); return; }
+              setError(""); setAdding(true);
+            }}><Plus />添加设备版本</button>}
+          {work && file && !adding && <button type="button" disabled={!!busy} onClick={() => {
             setFile(undefined); setPrepared(undefined); setError("");
           }}>取消替换</button>}
         </section>
-        <div className="fields">
+        {adding && work ? <div className="fields">
+          <h2>{work.title}</h2>
+          <label>适用设备<select value={targetDevice} disabled={!!busy}
+            onChange={e => setTargetDevice(e.target.value as keyof typeof devices)}>
+            {available.map(key => <option key={key} value={key}>{devices[key]}</option>)}
+          </select></label>
+          <small>已有版本 · {[...new Set(work.assets.map(a => devices[a.target]))].join("、")}</small>
+        </div> : <div className="fields" onChange={() => setModified(true)}>
           <label>标题<input required maxLength={160} value={title} onChange={e => setTitle(e.target.value)} /></label>
           {prepared && !work && file?.type.startsWith("image/") && <label>作品标识<input key={prepared.slug}
             name="slug" required maxLength={80} defaultValue={prepared.slug} pattern="[a-z0-9]+(-[a-z0-9]+)*"
@@ -211,15 +250,22 @@ export function Editor({ work, library, done, close, many }: Actions & { work?: 
             <label>署名<input name="attribution" maxLength={500} defaultValue={work?.attribution ?? ""} /></label>
             <label>来源地址<input name="url" type="url" maxLength={2048} defaultValue={work?.source_url ?? ""} /></label>
           </details>
-        </div>
+        </div>}
       </div>
       <footer>{error && <p role="alert">{error}</p>}{busy && <span role="status">{busy}</span>}
+        {adding && work ? <>
+          <button type="button" disabled={!!busy} onClick={close}>取消</button>
+          <button className="primary" disabled={!!busy || !prepared || !targetDevice}>
+            {work.status === "published" ? "添加并发布" : "添加版本"}
+          </button>
+        </> : <>
         {staticOnly && work.status !== "published" &&
           <button type="button" className="danger" disabled={!!busy} onClick={remove}>删除壁纸</button>}
         {work?.status !== "published" &&
           <button disabled={disabled} value={work?.status ?? "draft"}>{work?.status === "archived" ? "保存修改" : "存为草稿"}</button>}
         <button disabled={disabled} className="primary" value="published">{work?.status === "published" ? "保存修改" : "发布壁纸"}</button>
         {work?.status === "published" && <button className="danger" value="archived" disabled={disabled}>下架</button>}
+        </>}
       </footer>
     </form>
   </Modal>;

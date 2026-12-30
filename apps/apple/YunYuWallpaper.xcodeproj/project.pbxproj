@@ -1,0 +1,1376 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		01778F78B1BD814349B8D48E /* Artwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCAED1C4F2F6FCE9AD1E7593 /* Artwork.swift */; };
+		0211C7581D3CFF6C5A1134D1 /* AppDataPaths.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7513061BFACE21245177BE55 /* AppDataPaths.swift */; };
+		0409CEAF9025B1B55B477A3B /* ThemeColor.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7AF7901A3F50CE84CDCECB4 /* ThemeColor.swift */; };
+		05B5E9D4728DE81405058F39 /* YunYuCatalogService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 565161F45CA8B31B50CA0D9E /* YunYuCatalogService.swift */; };
+		06AA46C8BC8D482541E46ED6 /* DiagnosticsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C06DEDEDA3B259CEEE333DE8 /* DiagnosticsView.swift */; };
+		0CF8E4F1244E66232CC919F0 /* WallpaperCommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = 237125FF9A0BB498FBB914CE /* WallpaperCommands.swift */; };
+		0D75AA37FD8E3FAE600F0535 /* GlassStyles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1918E145A90B5246DF7D02BE /* GlassStyles.swift */; };
+		104BBBFA3778E4F6543D5D5D /* VideoPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DEE783A2A402B269964ED31 /* VideoPlayerView.swift */; };
+		1192324C7373CBB01D45374B /* DesktopAtmosphereModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46945D854CDB020CC1C80EA7 /* DesktopAtmosphereModels.swift */; };
+		146C165869D61FA41114A659 /* VideoWallpaperService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 969A27C90EF9EA11B69E1DBC /* VideoWallpaperService.swift */; };
+		1A23C6E18D0CA6FE398BC08D /* YunYuRecommendations.swift in Sources */ = {isa = PBXBuildFile; fileRef = C91ED34B142251A5B550B7BF /* YunYuRecommendations.swift */; };
+		1DF70C242E9C280436D5CAD3 /* ImmersiveNavigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEAC35F3E436A39DE2A8598C /* ImmersiveNavigation.swift */; };
+		1FF5011417FA137C41A78084 /* LogsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4252955C36A579559EBB0AB4 /* LogsView.swift */; };
+		2011203E0660E5278D3A438A /* MainWindowSceneBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62317C1451E3F77E9B1D09A5 /* MainWindowSceneBridge.swift */; };
+		20615B285EA92518F15F1C5E /* MediaThumbnailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6A98E5A79307D0C1AB84463 /* MediaThumbnailView.swift */; };
+		25019E754992DE13F5FB87BB /* YunYuImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3504CD07754808237119B9AC /* YunYuImport.swift */; };
+		251B544AFD0FC47ABAC3B9B2 /* wallpaperApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6165ACE8848C287DE7BDC61 /* wallpaperApp.swift */; };
+		2722E0FAED2EA44AB340919A /* UpdateService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F43068A6E0CF24205035CB6A /* UpdateService.swift */; };
+		2C0C5F28E17A4EB0A4074FAE /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 5578CF84C35BB525E2C90A63 /* Assets.xcassets */; };
+		2D9299D019F8EA1937CB3BCC /* SeasonalAtmosphereSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 593C5808AB65999E2E4B552A /* SeasonalAtmosphereSettingsView.swift */; };
+		2F67512633B5838E1B1D55A1 /* DiscoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA5318C4B282674AD0576143 /* DiscoverView.swift */; };
+		360F9D32FA5C36AD0C50FA83 /* PexelsWallpaperStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35F59CB0D7EAC1E2B0F8E47E /* PexelsWallpaperStore.swift */; };
+		392E92D8046BD7E7B9341FE1 /* DesktopSeasonArtwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = 865F311FFF3992FDED64553D /* DesktopSeasonArtwork.swift */; };
+		39AFCACBD87C285CE5C837E2 /* MediaDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5388433049A857C985880B7B /* MediaDetailView.swift */; };
+		3C27C4F55E5E31AE8255F333 /* SettingsComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9291C5E39A7150D18DC98979 /* SettingsComponents.swift */; };
+		445577573B2658DCE3EAC29A /* Library.swift in Sources */ = {isa = PBXBuildFile; fileRef = 445650E3A79B07962BD036A1 /* Library.swift */; };
+		44B8F1F14FEEA15A53491D83 /* MainWindowDelegateProxy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35B683D69D8BF53C5CF8C4CF /* MainWindowDelegateProxy.swift */; };
+		44BBAD8DAC2899F01518AF41 /* PerformanceMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AF49B5AD722CE9AEC61922F /* PerformanceMonitor.swift */; };
+		462CAE1194B4872656862440 /* StorageSettingsSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69EC00C39866BDAB8AC2061F /* StorageSettingsSection.swift */; };
+		47ED971414D33998D00D72EB /* PexelsWaterfallLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23FD9F084FCAD0C2DDA5A327 /* PexelsWaterfallLayout.swift */; };
+		4F1851B38BA198F9C0CCF189 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 822A117CCCF1699CD74344E0 /* LibraryView.swift */; };
+		4FA323EBDA7DDB29F54A90A2 /* MainWindowCommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C37A9E0F67BD97A90C6B563 /* MainWindowCommands.swift */; };
+		5039D0CC37E81CC6DE1B32D7 /* MediaThumbnailService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C93C3F001D0BB169B75C24E4 /* MediaThumbnailService.swift */; };
+		54732C9E4F6B37A93341E0F3 /* DiscoveryLandscape.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6181F662F7BFB207CEAE8DF /* DiscoveryLandscape.swift */; };
+		57945C2562838A0BC2D51475 /* WallpaperChanges.swift in Sources */ = {isa = PBXBuildFile; fileRef = B50DDC208269D61CB2DC4624 /* WallpaperChanges.swift */; };
+		57F54D9B6CE4F5680E78B4FA /* YunYuCatalogSettingsSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6ADEAB8E4A0E530B8EAFFD4 /* YunYuCatalogSettingsSection.swift */; };
+		5BBFE1D184ECE838B690163D /* TargetMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = C75319BC404A3FD3656FAB3C /* TargetMenu.swift */; };
+		6060171E7065911E62961CA8 /* BingPreviewWindowManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D59711773787850CAD1DA3E /* BingPreviewWindowManager.swift */; };
+		64C28B229DE5D46B3BB34F93 /* YunYuCatalogConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22EE22A002ABD89630D40C88 /* YunYuCatalogConfiguration.swift */; };
+		6A4B1BE1693BCDCED4CDF8B7 /* YunYuDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 815AC12B755F02209E4E519D /* YunYuDetailView.swift */; };
+		6E9B76DDC7B04415328BC2E7 /* YunYuCatalogStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A450E748D777974AA44E8CB /* YunYuCatalogStore.swift */; };
+		720E8681CC2B0D9A207E81AE /* BingWallpapersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0E900976B6F7323971ACE4 /* BingWallpapersView.swift */; };
+		74C9D8D96ECFAFB95533B81B /* YunYuDiskCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = E42A4E6CBD971E2D9B27E396 /* YunYuDiskCache.swift */; };
+		75E7B0C181FBFB2501332A21 /* YunYuCatalogService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 565161F45CA8B31B50CA0D9E /* YunYuCatalogService.swift */; };
+		76097DD5B6E6230478E97324 /* WallpaperService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D425F9CF5CA3DC1996C5149 /* WallpaperService.swift */; };
+		77A87AC2DD7553CF221A13CB /* DesktopSidebar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7627215543A6D672A78892BB /* DesktopSidebar.swift */; };
+		7C86DDA62D98EE4D2EBD96A6 /* PexelsPreviewSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F15C208F2334072908A4F7F /* PexelsPreviewSheetView.swift */; };
+		7ED983E0DB96311D099BDA04 /* BingWallpaperService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86939C67A7925CCA5FF14D35 /* BingWallpaperService.swift */; };
+		7FCE1C8967F641617793B19B /* DesktopAtmosphereService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35DFCCCF02796464A3159A3A /* DesktopAtmosphereService.swift */; };
+		82D0B2172B1D547A54843C12 /* GalleryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11735EE93E2A511C7C7DE947 /* GalleryTests.swift */; };
+		8A21A3BB97C9C41810EDBC5D /* YunYuTransfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8577E2E2C9993368D37FF8A4 /* YunYuTransfer.swift */; };
+		8AD30186CB0860D36A2210A6 /* YunYuFavoriteKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB7A07D2B35D5EA347A72301 /* YunYuFavoriteKeys.swift */; };
+		91C846075F5D4BDD5C488F31 /* BingWallpaperPreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A05F4E9BE70E97EB82DF5BD /* BingWallpaperPreviewView.swift */; };
+		9391427E47D4032CB02D3296 /* RulesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C145F33EB7C310D0E95364FC /* RulesView.swift */; };
+		9527F4EE725D441FD99FA962 /* WindowDecorationSeason.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1599925A16A60530B84B47C /* WindowDecorationSeason.swift */; };
+		9541F66F26A2DF9B757719ED /* WallpaperHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89D853FCC3B63B8F9FCFCD66 /* WallpaperHistoryView.swift */; };
+		96CAFAD91A1D0E60DC2D604F /* AutoLaunchService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41A35C636F412F3B59DD87E4 /* AutoLaunchService.swift */; };
+		97F2A9A5FB98930CDD738294 /* LogCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A71C1A49306EC6978BF253E5 /* LogCenter.swift */; };
+		99D1500154F0F792A66C00DD /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8FFFC82CFF8A1F37B7D87BC /* SettingsView.swift */; };
+		9DA984AA35E5428149B4497C /* CurrentWallpaperStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 005AEC097972760BBFA82AD5 /* CurrentWallpaperStore.swift */; };
+		9EE64F7E8B1CE10D5116DE19 /* YunYuCatalogStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A450E748D777974AA44E8CB /* YunYuCatalogStore.swift */; };
+		9FD6194514A82C1AA9FAF79D /* VideoWallpaperSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACA6A972F4B51FE28AC50D01 /* VideoWallpaperSession.swift */; };
+		A18C85B498C82894A642478F /* PexelsWallpaperService.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABD4EF9465C6446F0CDB81CA /* PexelsWallpaperService.swift */; };
+		A2F0FBF7A46A93BE7DFF294A /* MediaAccessService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1584762A49526BD45AAA57F6 /* MediaAccessService.swift */; };
+		A5509A90DB0B61DFB16F414C /* GalleryFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E165170C80922818DA290296 /* GalleryFlowTests.swift */; };
+		A585D68EA978A447BFAA32D1 /* MenuBarContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DAD001077A9901EA69886AC /* MenuBarContentView.swift */; };
+		A676237B9C90DC71442290C3 /* DesktopWallpaperRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81A603F5B1F852E1D155E044 /* DesktopWallpaperRenderer.swift */; };
+		A8C19780E93081690D63249C /* YunYuDesktopVersion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 018431CF197FB801B0EDD23D /* YunYuDesktopVersion.swift */; };
+		A8CE9DEF5370480DAF1D17B6 /* MediaImportService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BB4496A95A2C6CBAB719E93 /* MediaImportService.swift */; };
+		AA04BCC80A95EA545E485300 /* PexelsModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2009FE8B1F292684BCCDF3 /* PexelsModels.swift */; };
+		AAFCB9E4D8453F106B500536 /* YunYuCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F863E6625A3676725869D16 /* YunYuCatalog.swift */; };
+		AB4FC2C581E5D2DF10C265F8 /* YunYuGalleryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A788B633E3F7918D146D195 /* YunYuGalleryView.swift */; };
+		AB942F6C49895506C0D24E6F /* YunYuFavorite.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3032F30C149170303B275DB2 /* YunYuFavorite.swift */; };
+		AEEEA1EDAAAB0BCA8667EC28 /* Download.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3ACDB86F8481BD8211E61002 /* Download.swift */; };
+		AF52509961BF4038F5E2F31A /* AlbumsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 093DD541E6F3923ADD097A94 /* AlbumsView.swift */; };
+		AFFE69615DFABFBDD4445446 /* ThumbnailCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F9A66AD8071D21EDCDDC153 /* ThumbnailCache.swift */; };
+		B1AF4B6DED76A69F1E671FD3 /* WindowManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4A9C75CA40446F101EB8E10 /* WindowManager.swift */; };
+		B8CFB874496EBA51A46BB6A4 /* WindowDragFollower.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB3D93E6934D608FDD2AC0FB /* WindowDragFollower.swift */; };
+		BB008A4115B43CF7F222A8C1 /* StorageService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99845BF9785432D27965F1AC /* StorageService.swift */; };
+		BB3F9997E93D34949B601706 /* YunYuFavorite.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3032F30C149170303B275DB2 /* YunYuFavorite.swift */; };
+		C35A1E8A287A03969305DF01 /* BingWallpaperStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9A67A8179D4EE524F26348E /* BingWallpaperStore.swift */; };
+		C47B1EB3EF68C93E61A8ADE4 /* YunYuDiskCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = E42A4E6CBD971E2D9B27E396 /* YunYuDiskCache.swift */; };
+		C5BC30FCDC942215C420DE93 /* MediaModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5913598D5CF3D628009E4EA /* MediaModels.swift */; };
+		C6F1B7A43A027DF1F0F47F15 /* Desktop.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 60FE9F064BB2169430A19C55 /* Desktop.xcassets */; };
+		C99ED3FFD205F8A49B6E8CC5 /* BingModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 909C72671BE4F9C67C0926DC /* BingModels.swift */; };
+		CB773F48B906970E8AA45B34 /* YunYuFavoriteViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = E438D6EE00C94894DF6D2B61 /* YunYuFavoriteViews.swift */; };
+		CBBFB1C96E6E881E6EDE62B7 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 423ABA5BDA3564EB4C3438CB /* ContentView.swift */; };
+		CBC35825629F4DE19BA75C6A /* MediaThumbnailRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DEC1342AB698E031F3EC5FA /* MediaThumbnailRequest.swift */; };
+		CFEB0DDC4689CCCF95706B4B /* MediaComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2FB52084E8A021968BD21D6 /* MediaComponents.swift */; };
+		D001846CAC86D52E2F77C2B1 /* WindowScarfLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01AC776540305D513745E399 /* WindowScarfLayout.swift */; };
+		D02C7D4BAFD8052A7737AD57 /* WorkViewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80CC52A39D99E4FF7BEBC3B2 /* WorkViewer.swift */; };
+		D30AC807CF9E6F1E0F94083D /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = AA1B078B7B789ADF75943888 /* InfoPlist.strings */; };
+		D8C40CDF566F564CB628A12E /* PexelsWallpapersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A7D0EF5FC9D627828959342 /* PexelsWallpapersView.swift */; };
+		D9FAACA51A331FD44B8BE7B4 /* YunYuCatalogConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22EE22A002ABD89630D40C88 /* YunYuCatalogConfiguration.swift */; };
+		DA497505453E15BF8A9762E0 /* DesktopAtmospherePreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCB665223A2E0DD6CEB2B767 /* DesktopAtmospherePreview.swift */; };
+		DA6A0441A9FF2B6E5FDB4EAD /* VideoPlaybackPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05B3F5B6BC35C68C6E0B9B6E /* VideoPlaybackPolicy.swift */; };
+		DB0D66B5071025A9B14965CE /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 5578CF84C35BB525E2C90A63 /* Assets.xcassets */; };
+		DC46902D4E0682195438EB88 /* FocusedWindowTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = F38E96258CE8F8F40B99C874 /* FocusedWindowTracker.swift */; };
+		DC961B058B91C489896DB3B7 /* ScreenHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9CC30C6985ED0558CB8BFA6 /* ScreenHelper.swift */; };
+		DE287B50E61C75F2188FC611 /* WallpaperPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 115C5991F6AC795965ED3559 /* WallpaperPreview.swift */; };
+		DFDC2D13454FFFA84618E75D /* WindowScarfView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6531D79F736066886B3236E /* WindowScarfView.swift */; };
+		E54D14E20E8EFEF8E260272D /* SeasonalMenuBarLabel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6318A0498FF5D5801F9F1E0 /* SeasonalMenuBarLabel.swift */; };
+		E5F40CB9B8906FDE9C652603 /* YunYuCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F863E6625A3676725869D16 /* YunYuCatalog.swift */; };
+		E6EDB5C2DC51782CA9CC92A5 /* SeasonalAtmosphereService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43587F72D7AE5F42C012B8C1 /* SeasonalAtmosphereService.swift */; };
+		E7517BA9AF0EE94F6E9DF9E4 /* BingPreviewImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB764EED9FC44C7B8917F471 /* BingPreviewImage.swift */; };
+		E817EFAC70F1D02C82CC9682 /* YunYuFavoriteFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = D475028C5E076DA97F28C5B5 /* YunYuFavoriteFilter.swift */; };
+		E8B8ECBE378F461A8F77E6E6 /* WindowDecorationArtwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D1B6F09FB33B529843A65F4 /* WindowDecorationArtwork.swift */; };
+		ED2BF576C54D2CC40BF403A8 /* YunYuFavoriteKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB7A07D2B35D5EA347A72301 /* YunYuFavoriteKeys.swift */; };
+		F0E0F609A81A6FEE2532FC82 /* MenuBarActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93A031C7DE4122EA1A8ACA70 /* MenuBarActions.swift */; };
+		F17007A087B1BDABD88B3892 /* AppBrand.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CEAD93990F6684F634098CA /* AppBrand.swift */; };
+		F1A3A7D9DD73BB7319EE5CA2 /* AppearanceSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1C44BE071D5FEA482D14AC8 /* AppearanceSettingsView.swift */; };
+		F4FBE0BB923197951C7D513E /* RuleScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42150678AB62ED05D7BBBB42 /* RuleScheduler.swift */; };
+		F81CAC2398D9CF260C70D690 /* GalleryRoot.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5E8EC397EE266841CFFFB2D /* GalleryRoot.swift */; };
+		FA280559DE3CE6821759EA6D /* MediaRemoval.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC5CF6E565E4877EE76F70A0 /* MediaRemoval.swift */; };
+		FB9C6736495998DAE3AE157F /* hills.jpg in Resources */ = {isa = PBXBuildFile; fileRef = ADECAD8E7A3C064F9FF33E8D /* hills.jpg */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		19672336DAEC389232498B38 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 009593C95429694CCC53A89B /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5273DCE012A3DEE3771C853E;
+			remoteInfo = YunYuWallpaperMobile;
+		};
+		F398A3060B1F042CAA01B477 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 009593C95429694CCC53A89B /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5273DCE012A3DEE3771C853E;
+			remoteInfo = YunYuWallpaperMobile;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		005AEC097972760BBFA82AD5 /* CurrentWallpaperStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrentWallpaperStore.swift; sourceTree = "<group>"; };
+		018431CF197FB801B0EDD23D /* YunYuDesktopVersion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YunYuDesktopVersion.swift; sourceTree = "<group>"; };
+		01AC776540305D513745E399 /* WindowScarfLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowScarfLayout.swift; sourceTree = "<group>"; };
+		0206183BED8675A73792E7DE /* check-wallpaper-gallery.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "check-wallpaper-gallery.sh"; sourceTree = "<group>"; };
+		049DB63C044092425CBF3304 /* WallpaperChangeChecks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WallpaperChangeChecks.swift; sourceTree = "<group>"; };
+		05B3F5B6BC35C68C6E0B9B6E /* VideoPlaybackPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoPlaybackPolicy.swift; sourceTree = "<group>"; };
+		07284579DB4CB68532C379E3 /* WallpaperGalleryChecks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WallpaperGalleryChecks.swift; sourceTree = "<group>"; };
+		093DD541E6F3923ADD097A94 /* AlbumsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlbumsView.swift; sourceTree = "<group>"; };
+		097D535F597D9A8694B3862B /* check-updates.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "check-updates.sh"; sourceTree = "<group>"; };
+		0C37A9E0F67BD97A90C6B563 /* MainWindowCommands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainWindowCommands.swift; sourceTree = "<group>"; };
+		115C5991F6AC795965ED3559 /* WallpaperPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WallpaperPreview.swift; sourceTree = "<group>"; };
+		11735EE93E2A511C7C7DE947 /* GalleryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GalleryTests.swift; sourceTree = "<group>"; };
+		1584762A49526BD45AAA57F6 /* MediaAccessService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaAccessService.swift; sourceTree = "<group>"; };
+		1804CB3A3C484E70EDF2F0BB /* check-bing-wallpapers.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "check-bing-wallpapers.sh"; sourceTree = "<group>"; };
+		1918E145A90B5246DF7D02BE /* GlassStyles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassStyles.swift; sourceTree = "<group>"; };
+		1A788B633E3F7918D146D195 /* YunYuGalleryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YunYuGalleryView.swift; sourceTree = "<group>"; };
+		1A7D0EF5FC9D627828959342 /* PexelsWallpapersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PexelsWallpapersView.swift; sourceTree = "<group>"; };
+		22EE22A002ABD89630D40C88 /* YunYuCatalogConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YunYuCatalogConfiguration.swift; sourceTree = "<group>"; };
+		237125FF9A0BB498FBB914CE /* WallpaperCommands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WallpaperCommands.swift; sourceTree = "<group>"; };
+		23FD9F084FCAD0C2DDA5A327 /* PexelsWaterfallLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PexelsWaterfallLayout.swift; sourceTree = "<group>"; };
+		2CBE17EB815ADEA957488E54 /* VideoWallpaperChecks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoWallpaperChecks.swift; sourceTree = "<group>"; };
+		2D1B6F09FB33B529843A65F4 /* WindowDecorationArtwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowDecorationArtwork.swift; sourceTree = "<group>"; };
+		2F4D2CC2B96FE7E35E29A431 /* check-desktop-atmosphere.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "check-desktop-atmosphere.sh"; sourceTree = "<group>"; };
+		2F77A276E50C5F0B88CEC084 /* WindowScarfFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowScarfFixture.swift; sourceTree = "<group>"; };
+		3032F30C149170303B275DB2 /* YunYuFavorite.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YunYuFavorite.swift; sourceTree = "<group>"; };
+		345C5EFBBE8531768A48669C /* MediaThumbnailChecks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaThumbnailChecks.swift; sourceTree = "<group>"; };
+		3504CD07754808237119B9AC /* YunYuImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YunYuImport.swift; sourceTree = "<group>"; };
+		35B683D69D8BF53C5CF8C4CF /* MainWindowDelegateProxy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainWindowDelegateProxy.swift; sourceTree = "<group>"; };
+		35DFCCCF02796464A3159A3A /* DesktopAtmosphereService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopAtmosphereService.swift; sourceTree = "<group>"; };
+		35F59CB0D7EAC1E2B0F8E47E /* PexelsWallpaperStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PexelsWallpaperStore.swift; sourceTree = "<group>"; };
+		397E3ACAD9FA9F10E4249E45 /* check-video-wallpaper.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "check-video-wallpaper.sh"; sourceTree = "<group>"; };
+		39C6C20822F124D0FB4323C6 /* check-media-thumbnails.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "check-media-thumbnails.sh"; sourceTree = "<group>"; };
+		3ACDB86F8481BD8211E61002 /* Download.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Download.swift; sourceTree = "<group>"; };
+		3CFBD4289B2F955357ECD15A /* YunYuFavoriteChecks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YunYuFavoriteChecks.swift; sourceTree = "<group>"; };
+		3DEE783A2A402B269964ED31 /* VideoPlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoPlayerView.swift; sourceTree = "<group>"; };
+		41A35C636F412F3B59DD87E4 /* AutoLaunchService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoLaunchService.swift; sourceTree = "<group>"; };
+		42150678AB62ED05D7BBBB42 /* RuleScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RuleScheduler.swift; sourceTree = "<group>"; };
+		423ABA5BDA3564EB4C3438CB /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		4252955C36A579559EBB0AB4 /* LogsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogsView.swift; sourceTree = "<group>"; };
+		43587F72D7AE5F42C012B8C1 /* SeasonalAtmosphereService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeasonalAtmosphereService.swift; sourceTree = "<group>"; };
+		445650E3A79B07962BD036A1 /* Library.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Library.swift; sourceTree = "<group>"; };
+		449CD89F3574651D48334CFC /* YunYuWallpaper.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = YunYuWallpaper.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		46945D854CDB020CC1C80EA7 /* DesktopAtmosphereModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopAtmosphereModels.swift; sourceTree = "<group>"; };
+		4A436F171DCEEF34DA0107EF /* StorageChecks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageChecks.swift; sourceTree = "<group>"; };
+		4D425F9CF5CA3DC1996C5149 /* WallpaperService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WallpaperService.swift; sourceTree = "<group>"; };
+		4DEC1342AB698E031F3EC5FA /* MediaThumbnailRequest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaThumbnailRequest.swift; sourceTree = "<group>"; };
+		5388433049A857C985880B7B /* MediaDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaDetailView.swift; sourceTree = "<group>"; };
+		54164D4E3828933B023CB02E /* UpdateServiceChecks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateServiceChecks.swift; sourceTree = "<group>"; };
+		5578CF84C35BB525E2C90A63 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		565161F45CA8B31B50CA0D9E /* YunYuCatalogService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YunYuCatalogService.swift; sourceTree = "<group>"; };
+		571BF349B1F8FB58944C7236 /* MainWindowLaunchChecks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainWindowLaunchChecks.swift; sourceTree = "<group>"; };
+		5775348FA0BB890FBC9678AA /* project.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = project.yml; sourceTree = "<group>"; };
+		593C5808AB65999E2E4B552A /* SeasonalAtmosphereSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeasonalAtmosphereSettingsView.swift; sourceTree = "<group>"; };
+		5A05F4E9BE70E97EB82DF5BD /* BingWallpaperPreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BingWallpaperPreviewView.swift; sourceTree = "<group>"; };
+		5A450E748D777974AA44E8CB /* YunYuCatalogStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YunYuCatalogStore.swift; sourceTree = "<group>"; };
+		5CEAD93990F6684F634098CA /* AppBrand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppBrand.swift; sourceTree = "<group>"; };
+		5F863E6625A3676725869D16 /* YunYuCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YunYuCatalog.swift; sourceTree = "<group>"; };
+		60FE9F064BB2169430A19C55 /* Desktop.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Desktop.xcassets; sourceTree = "<group>"; };
+		62317C1451E3F77E9B1D09A5 /* MainWindowSceneBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainWindowSceneBridge.swift; sourceTree = "<group>"; };
+		65D109D8AE21998842F81393 /* YunYuWallpaper.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = YunYuWallpaper.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		686ECE7563BA6F29D74C4E7E /* Version.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Version.xcconfig; sourceTree = "<group>"; };
+		69EC00C39866BDAB8AC2061F /* StorageSettingsSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageSettingsSection.swift; sourceTree = "<group>"; };
+		6D59711773787850CAD1DA3E /* BingPreviewWindowManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BingPreviewWindowManager.swift; sourceTree = "<group>"; };
+		6DAD001077A9901EA69886AC /* MenuBarContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarContentView.swift; sourceTree = "<group>"; };
+		7513061BFACE21245177BE55 /* AppDataPaths.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDataPaths.swift; sourceTree = "<group>"; };
+		7627215543A6D672A78892BB /* DesktopSidebar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopSidebar.swift; sourceTree = "<group>"; };
+		7BB4496A95A2C6CBAB719E93 /* MediaImportService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaImportService.swift; sourceTree = "<group>"; };
+		7F15C208F2334072908A4F7F /* PexelsPreviewSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PexelsPreviewSheetView.swift; sourceTree = "<group>"; };
+		80CC52A39D99E4FF7BEBC3B2 /* WorkViewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkViewer.swift; sourceTree = "<group>"; };
+		815AC12B755F02209E4E519D /* YunYuDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YunYuDetailView.swift; sourceTree = "<group>"; };
+		81A603F5B1F852E1D155E044 /* DesktopWallpaperRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopWallpaperRenderer.swift; sourceTree = "<group>"; };
+		822A117CCCF1699CD74344E0 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
+		8577E2E2C9993368D37FF8A4 /* YunYuTransfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YunYuTransfer.swift; sourceTree = "<group>"; };
+		865F311FFF3992FDED64553D /* DesktopSeasonArtwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopSeasonArtwork.swift; sourceTree = "<group>"; };
+		86939C67A7925CCA5FF14D35 /* BingWallpaperService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BingWallpaperService.swift; sourceTree = "<group>"; };
+		897E323C5569FB4E390CA2D3 /* YunYuTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = YunYuTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		89D853FCC3B63B8F9FCFCD66 /* WallpaperHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WallpaperHistoryView.swift; sourceTree = "<group>"; };
+		8F9A66AD8071D21EDCDDC153 /* ThumbnailCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThumbnailCache.swift; sourceTree = "<group>"; };
+		909C72671BE4F9C67C0926DC /* BingModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BingModels.swift; sourceTree = "<group>"; };
+		9291C5E39A7150D18DC98979 /* SettingsComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsComponents.swift; sourceTree = "<group>"; };
+		93A031C7DE4122EA1A8ACA70 /* MenuBarActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarActions.swift; sourceTree = "<group>"; };
+		969A27C90EF9EA11B69E1DBC /* VideoWallpaperService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoWallpaperService.swift; sourceTree = "<group>"; };
+		977E70C857328414DEBDA75B /* Version.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Version.xcconfig; sourceTree = "<group>"; };
+		99845BF9785432D27965F1AC /* StorageService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageService.swift; sourceTree = "<group>"; };
+		9A383248C6CA41C431AF6578 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		9AF49B5AD722CE9AEC61922F /* PerformanceMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerformanceMonitor.swift; sourceTree = "<group>"; };
+		A5913598D5CF3D628009E4EA /* MediaModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaModels.swift; sourceTree = "<group>"; };
+		A71C1A49306EC6978BF253E5 /* LogCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogCenter.swift; sourceTree = "<group>"; };
+		AB764EED9FC44C7B8917F471 /* BingPreviewImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BingPreviewImage.swift; sourceTree = "<group>"; };
+		ABD4EF9465C6446F0CDB81CA /* PexelsWallpaperService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PexelsWallpaperService.swift; sourceTree = "<group>"; };
+		ACA6A972F4B51FE28AC50D01 /* VideoWallpaperSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoWallpaperSession.swift; sourceTree = "<group>"; };
+		ADECAD8E7A3C064F9FF33E8D /* hills.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = hills.jpg; sourceTree = "<group>"; };
+		AEAC35F3E436A39DE2A8598C /* ImmersiveNavigation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImmersiveNavigation.swift; sourceTree = "<group>"; };
+		AF0E900976B6F7323971ACE4 /* BingWallpapersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BingWallpapersView.swift; sourceTree = "<group>"; };
+		B1599925A16A60530B84B47C /* WindowDecorationSeason.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowDecorationSeason.swift; sourceTree = "<group>"; };
+		B2FB52084E8A021968BD21D6 /* MediaComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaComponents.swift; sourceTree = "<group>"; };
+		B50DDC208269D61CB2DC4624 /* WallpaperChanges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WallpaperChanges.swift; sourceTree = "<group>"; };
+		B6181F662F7BFB207CEAE8DF /* DiscoveryLandscape.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscoveryLandscape.swift; sourceTree = "<group>"; };
+		B6ADEAB8E4A0E530B8EAFFD4 /* YunYuCatalogSettingsSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YunYuCatalogSettingsSection.swift; sourceTree = "<group>"; };
+		BA1B0DA70D1D9764E8FEEFBB /* YunYuFlowTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = YunYuFlowTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		BC5CF6E565E4877EE76F70A0 /* MediaRemoval.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaRemoval.swift; sourceTree = "<group>"; };
+		BCAED1C4F2F6FCE9AD1E7593 /* Artwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Artwork.swift; sourceTree = "<group>"; };
+		BCB665223A2E0DD6CEB2B767 /* DesktopAtmospherePreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopAtmospherePreview.swift; sourceTree = "<group>"; };
+		C06DEDEDA3B259CEEE333DE8 /* DiagnosticsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosticsView.swift; sourceTree = "<group>"; };
+		C145F33EB7C310D0E95364FC /* RulesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RulesView.swift; sourceTree = "<group>"; };
+		C4529672C740459F6DA6A8F6 /* check-seasonal-atmosphere.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "check-seasonal-atmosphere.sh"; sourceTree = "<group>"; };
+		C4AB213916560794438E9B7B /* BingWallpaperChecks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BingWallpaperChecks.swift; sourceTree = "<group>"; };
+		C53E2E62997CAA24BE0ED4AD /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		C5E8EC397EE266841CFFFB2D /* GalleryRoot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GalleryRoot.swift; sourceTree = "<group>"; };
+		C6318A0498FF5D5801F9F1E0 /* SeasonalMenuBarLabel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeasonalMenuBarLabel.swift; sourceTree = "<group>"; };
+		C6531D79F736066886B3236E /* WindowScarfView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowScarfView.swift; sourceTree = "<group>"; };
+		C75319BC404A3FD3656FAB3C /* TargetMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TargetMenu.swift; sourceTree = "<group>"; };
+		C7AF7901A3F50CE84CDCECB4 /* ThemeColor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemeColor.swift; sourceTree = "<group>"; };
+		C91ED34B142251A5B550B7BF /* YunYuRecommendations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YunYuRecommendations.swift; sourceTree = "<group>"; };
+		C93C3F001D0BB169B75C24E4 /* MediaThumbnailService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaThumbnailService.swift; sourceTree = "<group>"; };
+		C9A67A8179D4EE524F26348E /* BingWallpaperStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BingWallpaperStore.swift; sourceTree = "<group>"; };
+		C9CC30C6985ED0558CB8BFA6 /* ScreenHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenHelper.swift; sourceTree = "<group>"; };
+		CE43F682AE0C3198047D75D0 /* YunYuCatalogChecks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YunYuCatalogChecks.swift; sourceTree = "<group>"; };
+		D475028C5E076DA97F28C5B5 /* YunYuFavoriteFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YunYuFavoriteFilter.swift; sourceTree = "<group>"; };
+		D6A98E5A79307D0C1AB84463 /* MediaThumbnailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaThumbnailView.swift; sourceTree = "<group>"; };
+		D8927B1056094FE82D345A25 /* YunYuPreviewChecks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YunYuPreviewChecks.swift; sourceTree = "<group>"; };
+		DB3D93E6934D608FDD2AC0FB /* WindowDragFollower.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowDragFollower.swift; sourceTree = "<group>"; };
+		DB77997C8689C52223207574 /* check-main-window.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "check-main-window.sh"; sourceTree = "<group>"; };
+		DB7A07D2B35D5EA347A72301 /* YunYuFavoriteKeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YunYuFavoriteKeys.swift; sourceTree = "<group>"; };
+		E165170C80922818DA290296 /* GalleryFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GalleryFlowTests.swift; sourceTree = "<group>"; };
+		E42A4E6CBD971E2D9B27E396 /* YunYuDiskCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YunYuDiskCache.swift; sourceTree = "<group>"; };
+		E438D6EE00C94894DF6D2B61 /* YunYuFavoriteViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YunYuFavoriteViews.swift; sourceTree = "<group>"; };
+		E4A9C75CA40446F101EB8E10 /* WindowManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowManager.swift; sourceTree = "<group>"; };
+		EA5318C4B282674AD0576143 /* DiscoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscoverView.swift; sourceTree = "<group>"; };
+		F12EC4B9CE59F6E49B9F0C20 /* SeasonalAtmosphereChecks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeasonalAtmosphereChecks.swift; sourceTree = "<group>"; };
+		F1C44BE071D5FEA482D14AC8 /* AppearanceSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppearanceSettingsView.swift; sourceTree = "<group>"; };
+		F38E96258CE8F8F40B99C874 /* FocusedWindowTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusedWindowTracker.swift; sourceTree = "<group>"; };
+		F43068A6E0CF24205035CB6A /* UpdateService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateService.swift; sourceTree = "<group>"; };
+		F6165ACE8848C287DE7BDC61 /* wallpaperApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = wallpaperApp.swift; sourceTree = "<group>"; };
+		F8FFFC82CFF8A1F37B7D87BC /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		FA2009FE8B1F292684BCCDF3 /* PexelsModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PexelsModels.swift; sourceTree = "<group>"; };
+		FC349BDAB70F2523EF91254A /* DesktopAtmosphereChecks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopAtmosphereChecks.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		0BB55C081332A03AC243878D /* Networking */ = {
+			isa = PBXGroup;
+			children = (
+				565161F45CA8B31B50CA0D9E /* YunYuCatalogService.swift */,
+			);
+			path = Networking;
+			sourceTree = "<group>";
+		};
+		1E8AB3EA728AE7EE73749A8E /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				F1C44BE071D5FEA482D14AC8 /* AppearanceSettingsView.swift */,
+				C06DEDEDA3B259CEEE333DE8 /* DiagnosticsView.swift */,
+				4252955C36A579559EBB0AB4 /* LogsView.swift */,
+				593C5808AB65999E2E4B552A /* SeasonalAtmosphereSettingsView.swift */,
+				9291C5E39A7150D18DC98979 /* SettingsComponents.swift */,
+				F8FFFC82CFF8A1F37B7D87BC /* SettingsView.swift */,
+				69EC00C39866BDAB8AC2061F /* StorageSettingsSection.swift */,
+				B6ADEAB8E4A0E530B8EAFFD4 /* YunYuCatalogSettingsSection.swift */,
+			);
+			path = Settings;
+			sourceTree = "<group>";
+		};
+		24A0E855C9CCD077865D54EF /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				5578CF84C35BB525E2C90A63 /* Assets.xcassets */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		26665F210BED4730FE77E6A4 /* Pexels */ = {
+			isa = PBXGroup;
+			children = (
+				7F15C208F2334072908A4F7F /* PexelsPreviewSheetView.swift */,
+				1A7D0EF5FC9D627828959342 /* PexelsWallpapersView.swift */,
+				23FD9F084FCAD0C2DDA5A327 /* PexelsWaterfallLayout.swift */,
+			);
+			path = Pexels;
+			sourceTree = "<group>";
+		};
+		27A51C2E284895E722BD9287 /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				9347138343A08D381C1044E4 /* iOS */,
+				55715A31D597FF49649D7B82 /* iOSFlow */,
+				8836226327FA16E9E5ED8CB2 /* macOS */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		296AB7B6CEC7E26BED031717 /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				C75319BC404A3FD3656FAB3C /* TargetMenu.swift */,
+			);
+			path = Settings;
+			sourceTree = "<group>";
+		};
+		2DF16D9FF8B686D2843C5D59 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				22EE22A002ABD89630D40C88 /* YunYuCatalogConfiguration.swift */,
+				E42A4E6CBD971E2D9B27E396 /* YunYuDiskCache.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		2E9EC0DBB6A47BAE3D9B17EC /* Components */ = {
+			isa = PBXGroup;
+			children = (
+				DB7A07D2B35D5EA347A72301 /* YunYuFavoriteKeys.swift */,
+			);
+			path = Components;
+			sourceTree = "<group>";
+		};
+		324285188E61362A27E8C062 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				99D86764B04CA9E0893ECEE2 /* App */,
+				685379DEF3E23B5855842D67 /* PhotoLibrary */,
+				296AB7B6CEC7E26BED031717 /* Settings */,
+				80371D74A01A2A7E20A0F38B /* Views */,
+			);
+			path = iOS;
+			sourceTree = "<group>";
+		};
+		38D40ADE33310CA5FEBA0415 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				5F863E6625A3676725869D16 /* YunYuCatalog.swift */,
+				3032F30C149170303B275DB2 /* YunYuFavorite.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		39898D061AD499F716450F7C = {
+			isa = PBXGroup;
+			children = (
+				FC531A6B97F78C058E1BE2BB /* apps */,
+				324285188E61362A27E8C062 /* iOS */,
+				4FD31B07C4B411B1CEBD5FCD /* macOS */,
+				AF2A02CE49687F8C5163357E /* scripts */,
+				B18A90FB3CD4A7342BAB66E2 /* Shared */,
+				27A51C2E284895E722BD9287 /* Tests */,
+				5775348FA0BB890FBC9678AA /* project.yml */,
+				5B1A191BF3B9CF13A733A846 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		3F5ECFCA5127009CDF6890E3 /* Pexels */ = {
+			isa = PBXGroup;
+			children = (
+				ABD4EF9465C6446F0CDB81CA /* PexelsWallpaperService.swift */,
+				35F59CB0D7EAC1E2B0F8E47E /* PexelsWallpaperStore.swift */,
+			);
+			path = Pexels;
+			sourceTree = "<group>";
+		};
+		408B892BA0C9A0733FC3BCEB /* public */ = {
+			isa = PBXGroup;
+			children = (
+				ADECAD8E7A3C064F9FF33E8D /* hills.jpg */,
+			);
+			path = public;
+			sourceTree = "<group>";
+		};
+		453BD274AFA2C5EE7DA84343 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				3F5ECFCA5127009CDF6890E3 /* Pexels */,
+				6D59711773787850CAD1DA3E /* BingPreviewWindowManager.swift */,
+				86939C67A7925CCA5FF14D35 /* BingWallpaperService.swift */,
+				C9A67A8179D4EE524F26348E /* BingWallpaperStore.swift */,
+				A71C1A49306EC6978BF253E5 /* LogCenter.swift */,
+				1584762A49526BD45AAA57F6 /* MediaAccessService.swift */,
+				7BB4496A95A2C6CBAB719E93 /* MediaImportService.swift */,
+				BC5CF6E565E4877EE76F70A0 /* MediaRemoval.swift */,
+				C93C3F001D0BB169B75C24E4 /* MediaThumbnailService.swift */,
+				9AF49B5AD722CE9AEC61922F /* PerformanceMonitor.swift */,
+				99845BF9785432D27965F1AC /* StorageService.swift */,
+				C7AF7901A3F50CE84CDCECB4 /* ThemeColor.swift */,
+				8F9A66AD8071D21EDCDDC153 /* ThumbnailCache.swift */,
+				F43068A6E0CF24205035CB6A /* UpdateService.swift */,
+				3504CD07754808237119B9AC /* YunYuImport.swift */,
+				8577E2E2C9993368D37FF8A4 /* YunYuTransfer.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		496D7784DD3697C3F7456243 /* server */ = {
+			isa = PBXGroup;
+			children = (
+				408B892BA0C9A0733FC3BCEB /* public */,
+			);
+			path = server;
+			sourceTree = "<group>";
+		};
+		4A5899B4F5C21986C720C5E7 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				26665F210BED4730FE77E6A4 /* Pexels */,
+				093DD541E6F3923ADD097A94 /* AlbumsView.swift */,
+				AB764EED9FC44C7B8917F471 /* BingPreviewImage.swift */,
+				5A05F4E9BE70E97EB82DF5BD /* BingWallpaperPreviewView.swift */,
+				AF0E900976B6F7323971ACE4 /* BingWallpapersView.swift */,
+				423ABA5BDA3564EB4C3438CB /* ContentView.swift */,
+				BCB665223A2E0DD6CEB2B767 /* DesktopAtmospherePreview.swift */,
+				7627215543A6D672A78892BB /* DesktopSidebar.swift */,
+				EA5318C4B282674AD0576143 /* DiscoverView.swift */,
+				B6181F662F7BFB207CEAE8DF /* DiscoveryLandscape.swift */,
+				1918E145A90B5246DF7D02BE /* GlassStyles.swift */,
+				AEAC35F3E436A39DE2A8598C /* ImmersiveNavigation.swift */,
+				822A117CCCF1699CD74344E0 /* LibraryView.swift */,
+				B2FB52084E8A021968BD21D6 /* MediaComponents.swift */,
+				5388433049A857C985880B7B /* MediaDetailView.swift */,
+				D6A98E5A79307D0C1AB84463 /* MediaThumbnailView.swift */,
+				C145F33EB7C310D0E95364FC /* RulesView.swift */,
+				3DEE783A2A402B269964ED31 /* VideoPlayerView.swift */,
+				89D853FCC3B63B8F9FCFCD66 /* WallpaperHistoryView.swift */,
+				115C5991F6AC795965ED3559 /* WallpaperPreview.swift */,
+				2D1B6F09FB33B529843A65F4 /* WindowDecorationArtwork.swift */,
+				C6531D79F736066886B3236E /* WindowScarfView.swift */,
+				815AC12B755F02209E4E519D /* YunYuDetailView.swift */,
+				E438D6EE00C94894DF6D2B61 /* YunYuFavoriteViews.swift */,
+				1A788B633E3F7918D146D195 /* YunYuGalleryView.swift */,
+				C91ED34B142251A5B550B7BF /* YunYuRecommendations.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		4FD31B07C4B411B1CEBD5FCD /* macOS */ = {
+			isa = PBXGroup;
+			children = (
+				B2A9774BAE051D5D5F60FB1C /* App */,
+				54390558B99C237505B2E2B2 /* MenuBar */,
+				8CB8EBA7983B92D8CBB3D739 /* Models */,
+				8F450FAA46DAE3612B363667 /* Resources */,
+				453BD274AFA2C5EE7DA84343 /* Services */,
+				1E8AB3EA728AE7EE73749A8E /* Settings */,
+				4A5899B4F5C21986C720C5E7 /* Views */,
+				8055B41BA603012D593EF5D2 /* WallpaperEngine */,
+			);
+			path = macOS;
+			sourceTree = "<group>";
+		};
+		54390558B99C237505B2E2B2 /* MenuBar */ = {
+			isa = PBXGroup;
+			children = (
+				93A031C7DE4122EA1A8ACA70 /* MenuBarActions.swift */,
+				6DAD001077A9901EA69886AC /* MenuBarContentView.swift */,
+				C6318A0498FF5D5801F9F1E0 /* SeasonalMenuBarLabel.swift */,
+			);
+			path = MenuBar;
+			sourceTree = "<group>";
+		};
+		55715A31D597FF49649D7B82 /* iOSFlow */ = {
+			isa = PBXGroup;
+			children = (
+				E165170C80922818DA290296 /* GalleryFlowTests.swift */,
+			);
+			path = iOSFlow;
+			sourceTree = "<group>";
+		};
+		5B1A191BF3B9CF13A733A846 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				BA1B0DA70D1D9764E8FEEFBB /* YunYuFlowTests.xctest */,
+				897E323C5569FB4E390CA2D3 /* YunYuTests.xctest */,
+				449CD89F3574651D48334CFC /* YunYuWallpaper.app */,
+				65D109D8AE21998842F81393 /* YunYuWallpaper.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		685379DEF3E23B5855842D67 /* PhotoLibrary */ = {
+			isa = PBXGroup;
+			children = (
+				3ACDB86F8481BD8211E61002 /* Download.swift */,
+			);
+			path = PhotoLibrary;
+			sourceTree = "<group>";
+		};
+		80371D74A01A2A7E20A0F38B /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				BCAED1C4F2F6FCE9AD1E7593 /* Artwork.swift */,
+				C5E8EC397EE266841CFFFB2D /* GalleryRoot.swift */,
+				80CC52A39D99E4FF7BEBC3B2 /* WorkViewer.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		8055B41BA603012D593EF5D2 /* WallpaperEngine */ = {
+			isa = PBXGroup;
+			children = (
+				005AEC097972760BBFA82AD5 /* CurrentWallpaperStore.swift */,
+				35DFCCCF02796464A3159A3A /* DesktopAtmosphereService.swift */,
+				865F311FFF3992FDED64553D /* DesktopSeasonArtwork.swift */,
+				81A603F5B1F852E1D155E044 /* DesktopWallpaperRenderer.swift */,
+				F38E96258CE8F8F40B99C874 /* FocusedWindowTracker.swift */,
+				42150678AB62ED05D7BBBB42 /* RuleScheduler.swift */,
+				C9CC30C6985ED0558CB8BFA6 /* ScreenHelper.swift */,
+				43587F72D7AE5F42C012B8C1 /* SeasonalAtmosphereService.swift */,
+				05B3F5B6BC35C68C6E0B9B6E /* VideoPlaybackPolicy.swift */,
+				969A27C90EF9EA11B69E1DBC /* VideoWallpaperService.swift */,
+				ACA6A972F4B51FE28AC50D01 /* VideoWallpaperSession.swift */,
+				B50DDC208269D61CB2DC4624 /* WallpaperChanges.swift */,
+				4D425F9CF5CA3DC1996C5149 /* WallpaperService.swift */,
+				DB3D93E6934D608FDD2AC0FB /* WindowDragFollower.swift */,
+			);
+			path = WallpaperEngine;
+			sourceTree = "<group>";
+		};
+		8836226327FA16E9E5ED8CB2 /* macOS */ = {
+			isa = PBXGroup;
+			children = (
+				C4AB213916560794438E9B7B /* BingWallpaperChecks.swift */,
+				FC349BDAB70F2523EF91254A /* DesktopAtmosphereChecks.swift */,
+				571BF349B1F8FB58944C7236 /* MainWindowLaunchChecks.swift */,
+				345C5EFBBE8531768A48669C /* MediaThumbnailChecks.swift */,
+				F12EC4B9CE59F6E49B9F0C20 /* SeasonalAtmosphereChecks.swift */,
+				4A436F171DCEEF34DA0107EF /* StorageChecks.swift */,
+				54164D4E3828933B023CB02E /* UpdateServiceChecks.swift */,
+				2CBE17EB815ADEA957488E54 /* VideoWallpaperChecks.swift */,
+				049DB63C044092425CBF3304 /* WallpaperChangeChecks.swift */,
+				07284579DB4CB68532C379E3 /* WallpaperGalleryChecks.swift */,
+				2F77A276E50C5F0B88CEC084 /* WindowScarfFixture.swift */,
+				CE43F682AE0C3198047D75D0 /* YunYuCatalogChecks.swift */,
+				3CFBD4289B2F955357ECD15A /* YunYuFavoriteChecks.swift */,
+				D8927B1056094FE82D345A25 /* YunYuPreviewChecks.swift */,
+			);
+			path = macOS;
+			sourceTree = "<group>";
+		};
+		89A7D996A391D81D057C1AE3 /* Gallery */ = {
+			isa = PBXGroup;
+			children = (
+				5A450E748D777974AA44E8CB /* YunYuCatalogStore.swift */,
+			);
+			path = Gallery;
+			sourceTree = "<group>";
+		};
+		8CB8EBA7983B92D8CBB3D739 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				F52BF8B455737208418F47A1 /* Pexels */,
+				909C72671BE4F9C67C0926DC /* BingModels.swift */,
+				46945D854CDB020CC1C80EA7 /* DesktopAtmosphereModels.swift */,
+				A5913598D5CF3D628009E4EA /* MediaModels.swift */,
+				4DEC1342AB698E031F3EC5FA /* MediaThumbnailRequest.swift */,
+				B1599925A16A60530B84B47C /* WindowDecorationSeason.swift */,
+				01AC776540305D513745E399 /* WindowScarfLayout.swift */,
+				018431CF197FB801B0EDD23D /* YunYuDesktopVersion.swift */,
+				D475028C5E076DA97F28C5B5 /* YunYuFavoriteFilter.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		8F450FAA46DAE3612B363667 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				AA1B078B7B789ADF75943888 /* InfoPlist.strings */,
+				60FE9F064BB2169430A19C55 /* Desktop.xcassets */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		9347138343A08D381C1044E4 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				11735EE93E2A511C7C7DE947 /* GalleryTests.swift */,
+			);
+			path = iOS;
+			sourceTree = "<group>";
+		};
+		99D86764B04CA9E0893ECEE2 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				445650E3A79B07962BD036A1 /* Library.swift */,
+				977E70C857328414DEBDA75B /* Version.xcconfig */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		AF2A02CE49687F8C5163357E /* scripts */ = {
+			isa = PBXGroup;
+			children = (
+				1804CB3A3C484E70EDF2F0BB /* check-bing-wallpapers.sh */,
+				2F4D2CC2B96FE7E35E29A431 /* check-desktop-atmosphere.sh */,
+				DB77997C8689C52223207574 /* check-main-window.sh */,
+				39C6C20822F124D0FB4323C6 /* check-media-thumbnails.sh */,
+				C4529672C740459F6DA6A8F6 /* check-seasonal-atmosphere.sh */,
+				097D535F597D9A8694B3862B /* check-updates.sh */,
+				397E3ACAD9FA9F10E4249E45 /* check-video-wallpaper.sh */,
+				0206183BED8675A73792E7DE /* check-wallpaper-gallery.sh */,
+			);
+			path = scripts;
+			sourceTree = "<group>";
+		};
+		B18A90FB3CD4A7342BAB66E2 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				2E9EC0DBB6A47BAE3D9B17EC /* Components */,
+				89A7D996A391D81D057C1AE3 /* Gallery */,
+				38D40ADE33310CA5FEBA0415 /* Models */,
+				0BB55C081332A03AC243878D /* Networking */,
+				24A0E855C9CCD077865D54EF /* Resources */,
+				2DF16D9FF8B686D2843C5D59 /* Services */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		B2A9774BAE051D5D5F60FB1C /* App */ = {
+			isa = PBXGroup;
+			children = (
+				5CEAD93990F6684F634098CA /* AppBrand.swift */,
+				7513061BFACE21245177BE55 /* AppDataPaths.swift */,
+				41A35C636F412F3B59DD87E4 /* AutoLaunchService.swift */,
+				0C37A9E0F67BD97A90C6B563 /* MainWindowCommands.swift */,
+				35B683D69D8BF53C5CF8C4CF /* MainWindowDelegateProxy.swift */,
+				62317C1451E3F77E9B1D09A5 /* MainWindowSceneBridge.swift */,
+				686ECE7563BA6F29D74C4E7E /* Version.xcconfig */,
+				F6165ACE8848C287DE7BDC61 /* wallpaperApp.swift */,
+				237125FF9A0BB498FBB914CE /* WallpaperCommands.swift */,
+				E4A9C75CA40446F101EB8E10 /* WindowManager.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		F52BF8B455737208418F47A1 /* Pexels */ = {
+			isa = PBXGroup;
+			children = (
+				FA2009FE8B1F292684BCCDF3 /* PexelsModels.swift */,
+			);
+			path = Pexels;
+			sourceTree = "<group>";
+		};
+		FC531A6B97F78C058E1BE2BB /* apps */ = {
+			isa = PBXGroup;
+			children = (
+				496D7784DD3697C3F7456243 /* server */,
+			);
+			name = apps;
+			path = ..;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		0A9A1E86C0123EE6613D3E06 /* YunYuWallpaperMac */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = FFF3AA50B24CBA4B67809A1A /* Build configuration list for PBXNativeTarget "YunYuWallpaperMac" */;
+			buildPhases = (
+				922F6C2049287908BD0D48F4 /* Sources */,
+				B647B349961369CC43D5A41D /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = YunYuWallpaperMac;
+			packageProductDependencies = (
+			);
+			productName = YunYuWallpaperMac;
+			productReference = 449CD89F3574651D48334CFC /* YunYuWallpaper.app */;
+			productType = "com.apple.product-type.application";
+		};
+		3A41E5DA413AE620582EC420 /* YunYuTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0E28029BF401F2FBA4875B1A /* Build configuration list for PBXNativeTarget "YunYuTests" */;
+			buildPhases = (
+				A3434747CFF59A3D3723CECA /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				24A80EE0341365BB7CEAB53F /* PBXTargetDependency */,
+			);
+			name = YunYuTests;
+			packageProductDependencies = (
+			);
+			productName = YunYuTests;
+			productReference = 897E323C5569FB4E390CA2D3 /* YunYuTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		5273DCE012A3DEE3771C853E /* YunYuWallpaperMobile */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 14F8E6D6D0BBA4398A9993E1 /* Build configuration list for PBXNativeTarget "YunYuWallpaperMobile" */;
+			buildPhases = (
+				9B71452044EA57D007FE8A16 /* Sources */,
+				8D0CACC11C72291EA426B3AF /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = YunYuWallpaperMobile;
+			packageProductDependencies = (
+			);
+			productName = YunYuWallpaperMobile;
+			productReference = 65D109D8AE21998842F81393 /* YunYuWallpaper.app */;
+			productType = "com.apple.product-type.application";
+		};
+		7BDA8D438B23A5312D7A5E20 /* YunYuFlowTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B65C1E1D6A1B80FC60D9597B /* Build configuration list for PBXNativeTarget "YunYuFlowTests" */;
+			buildPhases = (
+				154177F357BDF8923A1ADA58 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				E98CF10CDFC4090F13F9CA06 /* PBXTargetDependency */,
+			);
+			name = YunYuFlowTests;
+			packageProductDependencies = (
+			);
+			productName = YunYuFlowTests;
+			productReference = BA1B0DA70D1D9764E8FEEFBB /* YunYuFlowTests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		009593C95429694CCC53A89B /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					0A9A1E86C0123EE6613D3E06 = {
+						DevelopmentTeam = 2VU69Q9CGK;
+						ProvisioningStyle = Automatic;
+					};
+					3A41E5DA413AE620582EC420 = {
+						ProvisioningStyle = Automatic;
+					};
+					5273DCE012A3DEE3771C853E = {
+						ProvisioningStyle = Automatic;
+					};
+					7BDA8D438B23A5312D7A5E20 = {
+						ProvisioningStyle = Automatic;
+						TestTargetID = 5273DCE012A3DEE3771C853E;
+					};
+				};
+			};
+			buildConfigurationList = 5AFE4544A22382C6FE5DC0DC /* Build configuration list for PBXProject "YunYuWallpaper" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+				"zh-Hans",
+			);
+			mainGroup = 39898D061AD499F716450F7C;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 5B1A191BF3B9CF13A733A846 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				0A9A1E86C0123EE6613D3E06 /* YunYuWallpaperMac */,
+				5273DCE012A3DEE3771C853E /* YunYuWallpaperMobile */,
+				3A41E5DA413AE620582EC420 /* YunYuTests */,
+				7BDA8D438B23A5312D7A5E20 /* YunYuFlowTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		8D0CACC11C72291EA426B3AF /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DB0D66B5071025A9B14965CE /* Assets.xcassets in Resources */,
+				FB9C6736495998DAE3AE157F /* hills.jpg in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B647B349961369CC43D5A41D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2C0C5F28E17A4EB0A4074FAE /* Assets.xcassets in Resources */,
+				C6F1B7A43A027DF1F0F47F15 /* Desktop.xcassets in Resources */,
+				D30AC807CF9E6F1E0F94083D /* InfoPlist.strings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		154177F357BDF8923A1ADA58 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A5509A90DB0B61DFB16F414C /* GalleryFlowTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		922F6C2049287908BD0D48F4 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AF52509961BF4038F5E2F31A /* AlbumsView.swift in Sources */,
+				F17007A087B1BDABD88B3892 /* AppBrand.swift in Sources */,
+				0211C7581D3CFF6C5A1134D1 /* AppDataPaths.swift in Sources */,
+				F1A3A7D9DD73BB7319EE5CA2 /* AppearanceSettingsView.swift in Sources */,
+				96CAFAD91A1D0E60DC2D604F /* AutoLaunchService.swift in Sources */,
+				C99ED3FFD205F8A49B6E8CC5 /* BingModels.swift in Sources */,
+				E7517BA9AF0EE94F6E9DF9E4 /* BingPreviewImage.swift in Sources */,
+				6060171E7065911E62961CA8 /* BingPreviewWindowManager.swift in Sources */,
+				91C846075F5D4BDD5C488F31 /* BingWallpaperPreviewView.swift in Sources */,
+				7ED983E0DB96311D099BDA04 /* BingWallpaperService.swift in Sources */,
+				C35A1E8A287A03969305DF01 /* BingWallpaperStore.swift in Sources */,
+				720E8681CC2B0D9A207E81AE /* BingWallpapersView.swift in Sources */,
+				CBBFB1C96E6E881E6EDE62B7 /* ContentView.swift in Sources */,
+				9DA984AA35E5428149B4497C /* CurrentWallpaperStore.swift in Sources */,
+				1192324C7373CBB01D45374B /* DesktopAtmosphereModels.swift in Sources */,
+				DA497505453E15BF8A9762E0 /* DesktopAtmospherePreview.swift in Sources */,
+				7FCE1C8967F641617793B19B /* DesktopAtmosphereService.swift in Sources */,
+				392E92D8046BD7E7B9341FE1 /* DesktopSeasonArtwork.swift in Sources */,
+				77A87AC2DD7553CF221A13CB /* DesktopSidebar.swift in Sources */,
+				A676237B9C90DC71442290C3 /* DesktopWallpaperRenderer.swift in Sources */,
+				06AA46C8BC8D482541E46ED6 /* DiagnosticsView.swift in Sources */,
+				2F67512633B5838E1B1D55A1 /* DiscoverView.swift in Sources */,
+				54732C9E4F6B37A93341E0F3 /* DiscoveryLandscape.swift in Sources */,
+				DC46902D4E0682195438EB88 /* FocusedWindowTracker.swift in Sources */,
+				0D75AA37FD8E3FAE600F0535 /* GlassStyles.swift in Sources */,
+				1DF70C242E9C280436D5CAD3 /* ImmersiveNavigation.swift in Sources */,
+				4F1851B38BA198F9C0CCF189 /* LibraryView.swift in Sources */,
+				97F2A9A5FB98930CDD738294 /* LogCenter.swift in Sources */,
+				1FF5011417FA137C41A78084 /* LogsView.swift in Sources */,
+				4FA323EBDA7DDB29F54A90A2 /* MainWindowCommands.swift in Sources */,
+				44B8F1F14FEEA15A53491D83 /* MainWindowDelegateProxy.swift in Sources */,
+				2011203E0660E5278D3A438A /* MainWindowSceneBridge.swift in Sources */,
+				A2F0FBF7A46A93BE7DFF294A /* MediaAccessService.swift in Sources */,
+				CFEB0DDC4689CCCF95706B4B /* MediaComponents.swift in Sources */,
+				39AFCACBD87C285CE5C837E2 /* MediaDetailView.swift in Sources */,
+				A8CE9DEF5370480DAF1D17B6 /* MediaImportService.swift in Sources */,
+				C5BC30FCDC942215C420DE93 /* MediaModels.swift in Sources */,
+				FA280559DE3CE6821759EA6D /* MediaRemoval.swift in Sources */,
+				CBC35825629F4DE19BA75C6A /* MediaThumbnailRequest.swift in Sources */,
+				5039D0CC37E81CC6DE1B32D7 /* MediaThumbnailService.swift in Sources */,
+				20615B285EA92518F15F1C5E /* MediaThumbnailView.swift in Sources */,
+				F0E0F609A81A6FEE2532FC82 /* MenuBarActions.swift in Sources */,
+				A585D68EA978A447BFAA32D1 /* MenuBarContentView.swift in Sources */,
+				44BBAD8DAC2899F01518AF41 /* PerformanceMonitor.swift in Sources */,
+				AA04BCC80A95EA545E485300 /* PexelsModels.swift in Sources */,
+				7C86DDA62D98EE4D2EBD96A6 /* PexelsPreviewSheetView.swift in Sources */,
+				A18C85B498C82894A642478F /* PexelsWallpaperService.swift in Sources */,
+				360F9D32FA5C36AD0C50FA83 /* PexelsWallpaperStore.swift in Sources */,
+				D8C40CDF566F564CB628A12E /* PexelsWallpapersView.swift in Sources */,
+				47ED971414D33998D00D72EB /* PexelsWaterfallLayout.swift in Sources */,
+				F4FBE0BB923197951C7D513E /* RuleScheduler.swift in Sources */,
+				9391427E47D4032CB02D3296 /* RulesView.swift in Sources */,
+				DC961B058B91C489896DB3B7 /* ScreenHelper.swift in Sources */,
+				E6EDB5C2DC51782CA9CC92A5 /* SeasonalAtmosphereService.swift in Sources */,
+				2D9299D019F8EA1937CB3BCC /* SeasonalAtmosphereSettingsView.swift in Sources */,
+				E54D14E20E8EFEF8E260272D /* SeasonalMenuBarLabel.swift in Sources */,
+				3C27C4F55E5E31AE8255F333 /* SettingsComponents.swift in Sources */,
+				99D1500154F0F792A66C00DD /* SettingsView.swift in Sources */,
+				BB008A4115B43CF7F222A8C1 /* StorageService.swift in Sources */,
+				462CAE1194B4872656862440 /* StorageSettingsSection.swift in Sources */,
+				0409CEAF9025B1B55B477A3B /* ThemeColor.swift in Sources */,
+				AFFE69615DFABFBDD4445446 /* ThumbnailCache.swift in Sources */,
+				2722E0FAED2EA44AB340919A /* UpdateService.swift in Sources */,
+				DA6A0441A9FF2B6E5FDB4EAD /* VideoPlaybackPolicy.swift in Sources */,
+				104BBBFA3778E4F6543D5D5D /* VideoPlayerView.swift in Sources */,
+				146C165869D61FA41114A659 /* VideoWallpaperService.swift in Sources */,
+				9FD6194514A82C1AA9FAF79D /* VideoWallpaperSession.swift in Sources */,
+				57945C2562838A0BC2D51475 /* WallpaperChanges.swift in Sources */,
+				0CF8E4F1244E66232CC919F0 /* WallpaperCommands.swift in Sources */,
+				9541F66F26A2DF9B757719ED /* WallpaperHistoryView.swift in Sources */,
+				DE287B50E61C75F2188FC611 /* WallpaperPreview.swift in Sources */,
+				76097DD5B6E6230478E97324 /* WallpaperService.swift in Sources */,
+				E8B8ECBE378F461A8F77E6E6 /* WindowDecorationArtwork.swift in Sources */,
+				9527F4EE725D441FD99FA962 /* WindowDecorationSeason.swift in Sources */,
+				B8CFB874496EBA51A46BB6A4 /* WindowDragFollower.swift in Sources */,
+				B1AF4B6DED76A69F1E671FD3 /* WindowManager.swift in Sources */,
+				D001846CAC86D52E2F77C2B1 /* WindowScarfLayout.swift in Sources */,
+				DFDC2D13454FFFA84618E75D /* WindowScarfView.swift in Sources */,
+				E5F40CB9B8906FDE9C652603 /* YunYuCatalog.swift in Sources */,
+				D9FAACA51A331FD44B8BE7B4 /* YunYuCatalogConfiguration.swift in Sources */,
+				05B5E9D4728DE81405058F39 /* YunYuCatalogService.swift in Sources */,
+				57F54D9B6CE4F5680E78B4FA /* YunYuCatalogSettingsSection.swift in Sources */,
+				9EE64F7E8B1CE10D5116DE19 /* YunYuCatalogStore.swift in Sources */,
+				A8C19780E93081690D63249C /* YunYuDesktopVersion.swift in Sources */,
+				6A4B1BE1693BCDCED4CDF8B7 /* YunYuDetailView.swift in Sources */,
+				C47B1EB3EF68C93E61A8ADE4 /* YunYuDiskCache.swift in Sources */,
+				BB3F9997E93D34949B601706 /* YunYuFavorite.swift in Sources */,
+				E817EFAC70F1D02C82CC9682 /* YunYuFavoriteFilter.swift in Sources */,
+				ED2BF576C54D2CC40BF403A8 /* YunYuFavoriteKeys.swift in Sources */,
+				CB773F48B906970E8AA45B34 /* YunYuFavoriteViews.swift in Sources */,
+				AB4FC2C581E5D2DF10C265F8 /* YunYuGalleryView.swift in Sources */,
+				25019E754992DE13F5FB87BB /* YunYuImport.swift in Sources */,
+				1A23C6E18D0CA6FE398BC08D /* YunYuRecommendations.swift in Sources */,
+				8A21A3BB97C9C41810EDBC5D /* YunYuTransfer.swift in Sources */,
+				251B544AFD0FC47ABAC3B9B2 /* wallpaperApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9B71452044EA57D007FE8A16 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				01778F78B1BD814349B8D48E /* Artwork.swift in Sources */,
+				AEEEA1EDAAAB0BCA8667EC28 /* Download.swift in Sources */,
+				F81CAC2398D9CF260C70D690 /* GalleryRoot.swift in Sources */,
+				445577573B2658DCE3EAC29A /* Library.swift in Sources */,
+				5BBFE1D184ECE838B690163D /* TargetMenu.swift in Sources */,
+				D02C7D4BAFD8052A7737AD57 /* WorkViewer.swift in Sources */,
+				AAFCB9E4D8453F106B500536 /* YunYuCatalog.swift in Sources */,
+				64C28B229DE5D46B3BB34F93 /* YunYuCatalogConfiguration.swift in Sources */,
+				75E7B0C181FBFB2501332A21 /* YunYuCatalogService.swift in Sources */,
+				6E9B76DDC7B04415328BC2E7 /* YunYuCatalogStore.swift in Sources */,
+				74C9D8D96ECFAFB95533B81B /* YunYuDiskCache.swift in Sources */,
+				AB942F6C49895506C0D24E6F /* YunYuFavorite.swift in Sources */,
+				8AD30186CB0860D36A2210A6 /* YunYuFavoriteKeys.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A3434747CFF59A3D3723CECA /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				82D0B2172B1D547A54843C12 /* GalleryTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		24A80EE0341365BB7CEAB53F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5273DCE012A3DEE3771C853E /* YunYuWallpaperMobile */;
+			targetProxy = F398A3060B1F042CAA01B477 /* PBXContainerItemProxy */;
+		};
+		E98CF10CDFC4090F13F9CA06 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5273DCE012A3DEE3771C853E /* YunYuWallpaperMobile */;
+			targetProxy = 19672336DAEC389232498B38 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin PBXVariantGroup section */
+		AA1B078B7B789ADF75943888 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				9A383248C6CA41C431AF6578 /* en */,
+				C53E2E62997CAA24BE0ED4AD /* zh-Hans */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
+
+/* Begin XCBuildConfiguration section */
+		1C29EA205A42639B9974C083 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.biliww.yunyuwallpaper.ios.flow;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = YunYuWallpaperMobile;
+			};
+			name = Debug;
+		};
+		34FF995AC2D0C132F5B2CD73 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 977E70C857328414DEBDA75B /* Version.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_LANGUAGE = "zh-Hans";
+				INFOPLIST_KEY_CFBundleDisplayName = "云屿壁纸";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "将你选择的高清壁纸保存到系统相册。";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.biliww.yunyuwallpaper.ios;
+				PRODUCT_MODULE_NAME = YunYuWallpaper;
+				PRODUCT_NAME = YunYuWallpaper;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		423AC6F141C1740782C04B64 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MACOSX_DEPLOYMENT_TARGET = 26.2;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		589B0B0BFD05A5788F5BB9D1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 686ECE7563BA6F29D74C4E7E /* Version.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				COMBINE_HIDPI_IMAGES = YES;
+				DEVELOPMENT_TEAM = 2VU69Q9CGK;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_FILE_ACCESS_DOWNLOADS_FOLDER = readwrite;
+				ENABLE_FILE_ACCESS_MOVIES_FOLDER = readwrite;
+				ENABLE_FILE_ACCESS_MUSIC_FOLDER = readwrite;
+				ENABLE_FILE_ACCESS_PICTURE_FOLDER = readwrite;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_INCOMING_NETWORK_CONNECTIONS = NO;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SELECTED_FILES = readwrite;
+				INFOPLIST_KEY_CFBundleDisplayName = "YunYu Wallpaper";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.biliww.yunyuwallpaper;
+				PRODUCT_MODULE_NAME = wallpaper;
+				PRODUCT_NAME = YunYuWallpaper;
+				REGISTER_APP_GROUPS = YES;
+				SDKROOT = macosx;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+			};
+			name = Debug;
+		};
+		869017DDE789761CE55402A4 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.biliww.yunyuwallpaper.ios.flow;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = YunYuWallpaperMobile;
+			};
+			name = Release;
+		};
+		AA36C1EFDDE2D6CFE04D2D78 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.biliww.yunyuwallpaper.ios.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/YunYuWallpaper.app/YunYuWallpaper";
+			};
+			name = Release;
+		};
+		D89ECBEA318EA19C29897F4F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 977E70C857328414DEBDA75B /* Version.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_LANGUAGE = "zh-Hans";
+				INFOPLIST_KEY_CFBundleDisplayName = "云屿壁纸";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "将你选择的高清壁纸保存到系统相册。";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.biliww.yunyuwallpaper.ios;
+				PRODUCT_MODULE_NAME = YunYuWallpaper;
+				PRODUCT_NAME = YunYuWallpaper;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		E41346029902B9D379C94D95 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.biliww.yunyuwallpaper.ios.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/YunYuWallpaper.app/YunYuWallpaper";
+			};
+			name = Debug;
+		};
+		E4A54EC46E8E9A0C34909389 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MACOSX_DEPLOYMENT_TARGET = 26.2;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		EF28B8E9542E22F00F886410 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 686ECE7563BA6F29D74C4E7E /* Version.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				COMBINE_HIDPI_IMAGES = YES;
+				DEVELOPMENT_TEAM = 2VU69Q9CGK;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_FILE_ACCESS_DOWNLOADS_FOLDER = readwrite;
+				ENABLE_FILE_ACCESS_MOVIES_FOLDER = readwrite;
+				ENABLE_FILE_ACCESS_MUSIC_FOLDER = readwrite;
+				ENABLE_FILE_ACCESS_PICTURE_FOLDER = readwrite;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_INCOMING_NETWORK_CONNECTIONS = NO;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SELECTED_FILES = readwrite;
+				INFOPLIST_KEY_CFBundleDisplayName = "YunYu Wallpaper";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.biliww.yunyuwallpaper;
+				PRODUCT_MODULE_NAME = wallpaper;
+				PRODUCT_NAME = YunYuWallpaper;
+				REGISTER_APP_GROUPS = YES;
+				SDKROOT = macosx;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		0E28029BF401F2FBA4875B1A /* Build configuration list for PBXNativeTarget "YunYuTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E41346029902B9D379C94D95 /* Debug */,
+				AA36C1EFDDE2D6CFE04D2D78 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		14F8E6D6D0BBA4398A9993E1 /* Build configuration list for PBXNativeTarget "YunYuWallpaperMobile" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D89ECBEA318EA19C29897F4F /* Debug */,
+				34FF995AC2D0C132F5B2CD73 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		5AFE4544A22382C6FE5DC0DC /* Build configuration list for PBXProject "YunYuWallpaper" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				423AC6F141C1740782C04B64 /* Debug */,
+				E4A54EC46E8E9A0C34909389 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		B65C1E1D6A1B80FC60D9597B /* Build configuration list for PBXNativeTarget "YunYuFlowTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1C29EA205A42639B9974C083 /* Debug */,
+				869017DDE789761CE55402A4 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		FFF3AA50B24CBA4B67809A1A /* Build configuration list for PBXNativeTarget "YunYuWallpaperMac" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				589B0B0BFD05A5788F5BB9D1 /* Debug */,
+				EF28B8E9542E22F00F886410 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 009593C95429694CCC53A89B /* Project object */;
+}

@@ -13,7 +13,7 @@ const endpoints = [
   ["GET", "/api/v1/wallpapers/{id}", "使用列表中的 id（作品 slug）和相同的 target，返回作品资料和 assets。未发布或设备不匹配时返回 404。"],
   ["GET", "/api/v1/wallpapers/{id}/download", "网页保存文件时传 target 和成品的 sha256，返回 url 和 filename。单桶附件地址有效期 10 分钟。"],
   ["GET", "/api/v1/agent/library", "独立 Agent 令牌。查询作品、分组、统计和权限，支持 id 精确查找，不返回下载地址。"],
-  ["POST", "/api/v1/agent/library", "按令牌权限查重、整理、编辑或上下架。修改作品必须提交当前版本。"],
+  ["POST", "/api/v1/agent/library", "按令牌权限查重、整理、编辑、追加设备版本或上下架。已上架作品追加版本还需 wallpaper:publish。修改作品必须提交当前版本。"],
   ["PUT", "/api/v1/agent/upload", "需要 wallpaper:write。文件及元数据格式与网页上传一致，每份最多 32 MiB。"],
   ["POST", "/api/v1/admin/wallpapers", "发布工具专用。使用 Bearer 发布令牌，提交已上传的完整作品清单。同一 slug 会替换全部设备的资源登记。"],
 ] as const;
@@ -23,7 +23,7 @@ const management = [
   ["GET", "/admin/api/database", "只读查看当前数据库的表与记录。table 默认为 wallpapers，page 从 1 开始，size 可选 20、50、100。返回表名列表、列名、当页记录和总数，凭据字段已隐藏。"],
   ["GET", "/admin/api/library", "按 q、category、status、type（image 或 video）、target 组合筛选。q 搜标题，q=%231 精确查找编号 #1。作品和分组的 db_id 为数字编号，id 为 slug。类型和设备须匹配同一成品。page 从 1 开始，每页 24 件，按 updated_at_ms 倒序。"],
   ["PUT", "/admin/api/upload", "每次传一份二进制文件，最多 32 MiB。Content-Type 与 meta.mime_type 一致，X-Yunyu-File 请求头为 { id, meta } 的 JSON 字符串。"],
-  ["POST", "/admin/api/library", "action 支持 create、edit、replace、delete、checkImages、organize、changeStatus、saveGroup 和 removeGroup。replace 沿用 create 清单，delete 传作品 id，两者均需 db_id、updated_at_ms。edit 须传完整标签和专题 ID 数组。单独上下架用 changeStatus，另传 id 和 status（published 或 archived），批量操作另传 version 对象，包含 db_id 和 updated_at_ms。checkImages 传 hashes 数组（1–80 个 SHA-256）。organize 逐件传 id、db_id、updated_at_ms、tags、collections 及可选 category，保留原有关联。"],
+  ["POST", "/admin/api/library", "action 支持 create、edit、addTarget、replace、delete、checkImages、organize、changeStatus、saveGroup 和 removeGroup。addTarget 传 id、db_id、updated_at_ms、target、original 和 assets，只添加缺少的设备，保留已有规格和状态。replace 沿用 create 清单，delete 传作品 id，两者均需 db_id、updated_at_ms。edit 须传完整标签和专题 ID 数组。单独上下架用 changeStatus，另传 id 和 status（published 或 archived），批量操作另传 version 对象，包含 db_id 和 updated_at_ms。checkImages 传 hashes 数组（1–80 个 SHA-256）。organize 逐件传 id、db_id、updated_at_ms、tags、collections 及可选 category，保留原有关联。"],
   ["DELETE", "/admin/api/session", "注销当前会话并清除 Cookie。"],
 ] as const;
 

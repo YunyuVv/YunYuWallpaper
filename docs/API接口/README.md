@@ -59,7 +59,9 @@ curl -fsS 'http://localhost:16666/api/v1/wallpapers/summer-breeze?target=desktop
 | `GET /admin/api/database` | 只读浏览当前库。可选 `table`（默认 wallpapers）、`page`（从 1 开始）、`size`（20、50、100，默认 20）。返回 `tables`、`table`、`columns`、`rows`、`total`、`page`、`pages` 和 `size`。越界页回到末页，空表保留列名。未登录返回 401，表不存在返回 404 |
 | `GET /admin/api/library` | 可选 `q`、`status`、`category`、`type`（image 或 video）、`target`（desktop、phone、tablet）、`page`。类型和设备须命中同一成品。每页 24 件，按 `updated_at_ms` 倒序，返回作品、分组、全库状态计数、匹配数及页数 |
 | `PUT /admin/api/upload` | 二进制文件，`X-Yunyu-File` 为包含 `id`、`meta` 的 JSON。服务端根据文件或分发规格选择存储位置和对象键，文件长度与摘要必须一致 |
-| `POST /admin/api/library` | `action` 支持 `create`、`edit`、`replace`、`delete`、`changeStatus`、`saveGroup`、`removeGroup`、`checkImages`、`organize`，处理作品、分组、查重与增量整理 |
+| `POST /admin/api/library` | `action` 支持 `create`、`edit`、`addTarget`、`replace`、`delete`、`changeStatus`、`saveGroup`、`removeGroup`、`checkImages`、`organize`，处理作品、分组、查重与增量整理 |
+
+追加设备版本时，先沿用作品 slug 上传新设备的原件和静态规格，再向 `POST /admin/api/library` 或 `POST /api/v1/agent/library` 提交 `action: "addTarget"`。必传顶层字段 `id`（作品 slug）、`db_id`、`updated_at_ms`、`target`、`original`（File）和 `assets`（带 target 的 Asset 数组）。只接受该设备的一张 thumbnail、至少一张 image 和可选 preview。规格不可重复，追加后整件作品最多 40 项。不传作品资料、分组或状态。返回 `id`、`target`、当前 `status` 和新增的 `asset_count`。设备已存在、版本过期或文件核验失败返回 409。已上架作品追加后新设备立即沿用原有可见性。详见[增量命令](Agent后台管理.md#为已有作品添加设备版本)。
 
 静态图片上传时以私有母版完整 SHA-256 查重，跨作品重复返回 409。单设备纯图片作品替换时先用原 slug 上传文件，再向管理列表提交与 `create` 同结构的完整清单，改用 `action: "replace"` 并附带列表中的 `db_id` 和 `updated_at_ms`。保留当前设备，状态可为草稿、已发布或已下架。删除只允许草稿或已下架的静态作品，提交 `{"action":"delete","id":"green-hills","db_id":2,"updated_at_ms":1234567890000}`，实际值取最新管理列表。版本过期时刷新再操作。私有母版保留，撤下的文件不会立即失效。
 

@@ -11,6 +11,7 @@
 | 位置 | 维护内容 |
 | --- | --- |
 | [src/app/(web)/](../../../apps/server/src/app/%28web%29/) | 各目录的 `page.tsx` 提供[独立页面](../../产品设计/README.md#访客网站)，`server.ts` 查询首屏和元数据，`routes.ts` 规范地址，`browse.tsx` 暂存翻图来源，`gallery.tsx` 管理导航、列表与收藏，`stage.tsx` 负责预览与规格，`catalog.ts` 封装浏览器请求，`gallery.module.css` 控制响应式布局 |
+| [device-preview.tsx](../../../apps/server/src/app/%28web%29/device-preview.tsx) | 作品详情使用的设备选择与屏幕布局。[设备样式](../../../apps/server/src/app/%28web%29/device-preview.module.css)控制机身和面板， [device-motion.ts](../../../apps/server/src/app/%28web%29/device-motion.ts)计算比例、管理 Web Animations 动画。见[专项检查](../../../apps/server/tests/device-motion.test.mjs) |
 | [src/app/admin/page.tsx](../../../apps/server/src/app/admin/page.tsx) | 登录、分区导航、概览、查询状态、分组和设置。[shared.tsx](../../../apps/server/src/app/admin/shared.tsx) 管理页面请求、弹窗和浏览器偏好，[admin.css](../../../apps/server/src/app/admin/admin.css) 管理样式 |
 | [src/app/admin/catalog.tsx](../../../apps/server/src/app/admin/catalog.tsx) | 壁纸管理的看图、网格、列表、组合筛选及翻页。概览复用网格。看图模式按当前规格展示静态预览和配色，同页缩略图用作品 ID 关联选择。打开大图才加载分发成品或播放视频 |
 | [src/app/admin/api-docs/](../../../apps/server/src/app/admin/api-docs/page.tsx) | 后台设置页提供接口说明和请求示例。[契约路由](../../../apps/server/src/app/openapi.yaml/route.ts)构建时从共享 OpenAPI 生成静态 `/openapi.yaml`，Workers 构建由[静态资源脚本](../../../apps/server/scripts/cloudflare-assets.mjs)将契约复制进 ASSETS，运行时不读仓库 |
@@ -51,6 +52,8 @@
 
 路由组 `(web)` 不进入 URL。网站、管理后台和服务共享构建，默认使用本站数据源。首页、列表、分类、专题和作品详情按请求渲染。本站模式直接复用图库查询，外部模式由服务端请求配置的公开接口。首屏与页面元数据在单次请求中复用查询，展示详情排除临时成品链接。搜索和翻页在浏览器调用公开列表，不带管理 Cookie。切换条件时取消旧请求，预览加载失败时回退到缩略图。
 
+[Stage](../../../apps/server/src/app/%28web%29/stage.tsx) 在详情页将公开预览图或视频封面交给设备组件。首屏可直接渲染笔记本，浏览器接管后检查图片加载状态。各屏幕使用同一地址居中裁切，动画期间按面板分区显示，结束时移除分片。设备选择仅保留在当前作品组件内。纯净预览隐藏设备并保留选项，翻到其他作品时重置。设备切换不请求成品，也不切换图库的 `target`。
+
 独立页面使用 Next.js Link，网格关闭批量预取。返回列表时从共享布局恢复最近一次打开作品前的列表和滚动位置。旧片段地址在浏览器转换为稳定路径。无效、下架、隐藏和空分类或专题返回 404。公开页生成规范链接和分享元数据，[网站地图](../../../apps/server/src/app/sitemap.ts)按桌面游标遍历公开目录和作品，[抓取规则](../../../apps/server/src/app/robots.ts)排除管理页、接口和本机收藏。
 
 [source.ts](../../../apps/server/src/app/%28web%29/source.ts) 规范化 `NEXT_PUBLIC_WEB_CATALOG_URL`。留空时直接调用本站公开接口，外部模式下浏览器经[只读转发路由](../../../apps/server/src/app/%28web%29/web-api/%5B...path%5D/route.ts)查询指定站点。目标由构建配置决定，限定桌面首页、分类、专题、作品列表、详情和附件地址，不转发凭据，不跟随重定向，不代理图片。远端失败不自动切换数据源。验证见[专项测试](../../../apps/server/tests/web-catalog.test.mjs)。
@@ -69,6 +72,8 @@
 4. 列表查询在计数和分页前用同一个 `EXISTS` 匹配成品类型及设备，返回作品的全部规格供编辑。快捷上下架提交 `changeStatus`，服务端在一条更新语句里校验当前状态和发布所需的分类可见性，仅更新状态与时间，保留首次发布时间和作品关联。
 
 批量静态图上传在浏览器中串行计算 SHA-256 和缩略图，只保留文件引用和小图。按 80 个一组使用 `checkImages` 查询母版索引。提交前重新查重，逐张复用单件的规格编码、条件上传和 `create` 登记。重试沿用原 slug，登记响应丢失时可通过摘要和 slug 识别已有作品。停止按钮让在途作品先完成，关闭页面不提供跨会话续传。未登记的桶对象不会自动删除。
+
+静态图追加设备版本由看图模式或编辑器打开，也可用 [CLI](../../API接口/Agent后台管理.md#为已有作品添加设备版本) 的 `wallpaper add-target`。两端只上传新设备的图，分别通过网页会话与 Agent 权限检查，向管理接口提交 `addTarget`。[清单校验](../../../apps/server/src/lib/manifest.ts)限制同一设备的静态规格，[图库服务](../../../apps/server/src/lib/catalog.ts)只核验新增对象。用数字编号、slug 和更新时间校验当前作品，在事务中再次检查版本与设备空缺，只推进更新时间、插入新资源并排除已引用的清理项。主表的原件、主色、首次发布时间及分组不变。原图按摘要存放，单桶使用新设备原件作为该端原尺寸成品，双桶分发等比例 JPEG。无需数据库迁移。
 
 批量管理对每件作品提交一次 `organize` 或携带版本的 `changeStatus`。按 slug、数字编号和更新时间限制写入，分类和增量关联在同一作品的事务中提交。追加关联保留现有专题顺序。具体参数见[管理接口](../../API接口/README.md)。不新增服务端表或迁移。
 

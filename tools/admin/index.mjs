@@ -8,6 +8,7 @@ pnpm admin stats
 pnpm admin wallpaper list [--q 关键词] [--status draft|published|archived] [--category ID] [--type image|video] [--target desktop|phone|tablet] [--page 页码]
 pnpm admin wallpaper show ID
 pnpm admin wallpaper upload 图片或目录 --category ID [--title 标题] [--slug ID] [--source ai|original|bing|pexels|other] [--target desktop|phone|tablet] [--tags ID,ID] [--collection ID,ID] [--status draft|published]
+pnpm admin wallpaper add-target ID 图片 --target desktop|phone|tablet
 pnpm admin wallpaper replace ID 图片 --confirm ID
 pnpm admin wallpaper edit ID [--title 标题] [--description 描述] [--source 来源]
 pnpm admin wallpaper organize ID[,ID] [--category ID] [--tags ID,ID] [--collection ID,ID]
@@ -23,6 +24,7 @@ pnpm admin category|tag|collection delete ID --confirm ID
 const rules = {
   stats: [0, false], list: [0, false, "q status category type target page"], show: [1, false],
   upload: [1, true, "category slug title source target tags collection status"],
+  "add-target": [2, true, "target"],
   replace: [2, true, "confirm"], edit: [1, true, "title description source"],
   organize: [1, true, "category tags collection"], publish: [1, true], archive: [1, true], delete: [1, true, "confirm"],
 };
@@ -50,6 +52,8 @@ function parse(argv) {
   for (const key of flags) if (!allowed.includes(key) || flags.indexOf(key) !== flags.lastIndexOf(key)) throw new Error("无效或重复选项 --" + key);
   if (values.apply && values["dry-run"]) throw new Error("--apply 和 --dry-run 不能同时使用");
   if (action === "upload" && !values.category) throw new Error("上传必须指定 --category");
+  if (action === "add-target" && !["desktop", "phone", "tablet"].includes(values.target))
+    throw new Error("添加设备版本必须指定 --target desktop、phone 或 tablet");
   return { kind, action, args, options: values, write: rule[1] };
 }
 
@@ -68,11 +72,11 @@ async function run(argv) {
       const { env, ...query } = options;
       const { items, matched, pages } = await client.list(query);
       results.push({ matched, pages, items });
-    } else if (action === "upload" || action === "replace") {
+    } else if (action === "upload" || action === "replace" || action === "add-target") {
       const paths = action === "upload" ? await inputs(args[0]) : [args[1]];
       if (paths.length > 1 && (options.slug || options.title)) throw new Error("多图上传不能共用标题或标识");
       const seen = new Map();
-      for (const path of paths) results.push(await uploadImage(client, path, action === "replace" ? args[0] : null, options, seen));
+      for (const path of paths) results.push(await uploadImage(client, path, action === "upload" ? null : args[0], options, seen, action));
     } else {
       const targets = ids(args[0]);
       if (targets.length > 1 && !["publish", "archive", "organize"].includes(action)) throw new Error("该操作仅支持一个标识");

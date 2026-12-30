@@ -1,0 +1,129 @@
+name: YunYuWallpaper
+options:
+  deploymentTarget:
+    macOS: "26.2"
+    iOS: "18.0"
+  developmentLanguage: en
+  groupSortPosition: top
+  createIntermediateGroups: true
+fileGroups:
+  - Tests/macOS
+  - scripts
+  - project.yml
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    GENERATE_INFOPLIST_FILE: YES
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES
+    DEAD_CODE_STRIPPING: YES
+
+# 两个应用直接编译共享源码，保留各自的 Swift 模块名和 SwiftData 模型归属。
+targets:
+  YunYuWallpaperMac:
+    type: application
+    platform: macOS
+    productName: YunYuWallpaper
+    sources:
+      - path: Shared
+        excludes: [README.md]
+      - path: macOS
+        excludes: [README.md]
+    configFiles:
+      Debug: macOS/App/Version.xcconfig
+      Release: macOS/App/Version.xcconfig
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.biliww.yunyuwallpaper
+        PRODUCT_NAME: YunYuWallpaper
+        PRODUCT_MODULE_NAME: wallpaper
+        INFOPLIST_KEY_CFBundleDisplayName: YunYu Wallpaper
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        DEVELOPMENT_TEAM: 2VU69Q9CGK
+        ENABLE_APP_SANDBOX: NO
+        ENABLE_HARDENED_RUNTIME: YES
+        ENABLE_INCOMING_NETWORK_CONNECTIONS: NO
+        ENABLE_OUTGOING_NETWORK_CONNECTIONS: YES
+        ENABLE_FILE_ACCESS_DOWNLOADS_FOLDER: readwrite
+        ENABLE_FILE_ACCESS_MOVIES_FOLDER: readwrite
+        ENABLE_FILE_ACCESS_MUSIC_FOLDER: readwrite
+        ENABLE_FILE_ACCESS_PICTURE_FOLDER: readwrite
+        ENABLE_USER_SELECTED_FILES: readwrite
+        REGISTER_APP_GROUPS: YES
+        ENABLE_PREVIEWS: YES
+        STRING_CATALOG_GENERATE_SYMBOLS: YES
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        SWIFT_APPROACHABLE_CONCURRENCY: YES
+        SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY: YES
+        SWIFT_EMIT_LOC_STRINGS: YES
+
+  YunYuWallpaperMobile:
+    type: application
+    platform: iOS
+    productName: YunYuWallpaper
+    sources:
+      - path: Shared
+        excludes: [README.md]
+      - path: iOS
+        excludes: [README.md]
+      - path: ../server/public/hills.jpg
+        buildPhase: resources
+    configFiles:
+      Debug: iOS/App/Version.xcconfig
+      Release: iOS/App/Version.xcconfig
+    settings:
+      base:
+        PRODUCT_NAME: YunYuWallpaper
+        PRODUCT_MODULE_NAME: YunYuWallpaper
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        DEVELOPMENT_LANGUAGE: zh-Hans
+        PRODUCT_BUNDLE_IDENTIFIER: com.biliww.yunyuwallpaper.ios
+        INFOPLIST_KEY_CFBundleDisplayName: 云屿壁纸
+        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: 将你选择的高清壁纸保存到系统相册。
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
+
+  YunYuTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests/iOS]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.biliww.yunyuwallpaper.ios.tests
+    dependencies:
+      - target: YunYuWallpaperMobile
+  YunYuFlowTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Tests/iOSFlow]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.biliww.yunyuwallpaper.ios.flow
+    dependencies:
+      - target: YunYuWallpaperMobile
+
+schemes:
+  YunYuWallpaperMac:
+    build:
+      targets:
+        YunYuWallpaperMac: all
+  YunYuWallpaperMobile:
+    build:
+      targets:
+        YunYuWallpaperMobile: all
+    test:
+      targets: [YunYuTests]
+  GalleryLive:
+    build:
+      targets:
+        YunYuWallpaperMobile: all
+    test:
+      targets: [YunYuFlowTests]

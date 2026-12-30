@@ -1,7 +1,7 @@
 import { r2Client } from "./r2.ts";
 import { z } from "zod";
 import type { CatalogStore, Statement } from "./database";
-import { extension, isPublicKey, assetKey, originalKey, slug, target, type Manifest } from "./manifest.ts";
+import { extension, isPublicKey, assetKey, originalKey, slug, target, type targetImages, type Manifest } from "./manifest.ts";
 
 /** 只把预期的业务错误返回给调用方。 */
 export class ApiError extends Error {
@@ -48,6 +48,78 @@ export function retireAssets(slug: string, now: number): Statement {
     ON CONFLICT(object_key) DO UPDATE SET retired_at_ms=excluded.retired_at_ms`, now, slug];
 }
 
+/** 仅验证本次提交的对象。原尺寸复用母版时只需核对一次。 */
+async function verifyFiles(db: CatalogStore, workSlug: string, master: string, item: Pick<Manifest, "original" | "assets">) {
+  const files = [
+    { key: master, privateFile: true, file: item.original },
+    ...item.assets.map(file => ({ key: assetKey(workSlug, file, item.original), privateFile: false, file })),
+  ];
+  for (const { key, privateFile, file } of files) {
+    if (!privateFile && key === master) continue; // 同一份原件已在首项核验。
+    const info = await db.head(privateFile, key);
+    if (!info || info.size !== file.size_bytes || info.mime !== file.mime_type || info.sha256 !== file.sha256) {
+      throw new ApiError(409, "对象不存在或元数据不符，拒绝发布");
+    }
+  }
+}
+
+/** 完整发布允许更新同规格，追加设备仅插入，沿用其他设备的编号和存储键。 */
+function registerAssets(statements: Statement[], workSlug: string, dbId: number | null,
+  item: Pick<Manifest, "original" | "assets">, now: number, upsert: boolean) {
+  for (const a of item.assets) {
+    statements.push([`INSERT INTO wallpaper_assets(wallpaper_id,target,role,variant,object_key,mime_type,
+      width,height,size_bytes,sha256,duration_ms,video_codec,frame_rate,created_at_ms)
+      VALUES((SELECT id FROM wallpapers WHERE slug=? AND id=COALESCE(?,id)),?,?,?,?,?,?,?,?,?,?,?,?,?)` + (upsert ? `
+      ON CONFLICT(wallpaper_id,target,role,variant) DO UPDATE SET
+        object_key=excluded.object_key,mime_type=excluded.mime_type,width=excluded.width,height=excluded.height,
+        size_bytes=excluded.size_bytes,sha256=excluded.sha256,duration_ms=excluded.duration_ms,
+        video_codec=excluded.video_codec,frame_rate=excluded.frame_rate` : ""),
+      workSlug, dbId, a.target, a.role, a.variant, assetKey(workSlug, a, item.original),
+      a.mime_type, a.width, a.height, a.size_bytes, a.sha256, a.duration_ms ?? null,
+      a.video_codec ?? null, a.frame_rate ?? null, now]);
+  }
+  statements.push([`DELETE FROM retired_assets WHERE object_key IN
+    (SELECT object_key FROM wallpaper_assets WHERE wallpaper_id=(SELECT id FROM wallpapers WHERE slug=?))`, workSlug]);
+}
+
+/** 将两种数据库的唯一键和版本冲突统一转为可重试的业务错误。 */
+async function commitAssets(db: CatalogStore, statements: Statement[]) {
+  try {
+    await db.batch(statements);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message + " " + String(error.cause) : "";
+    if (/unique constraint|not null constraint|not-null constraint/i.test(reason))
+      throw new ApiError(409, "图片重复或作品已变化，请刷新后重试");
+    throw error;
+  }
+}
+
+/** 只登记缺少的设备。事务内再次检查版本和设备，冲突时整个批次回滚。 */
+export async function addTarget(db: CatalogStore, data: z.infer<typeof targetImages> &
+  { id: string; db_id: number; updated_at_ms: number }) {
+  const [work] = await db.query<{ status: string; original_sha256: string | null }>([
+    "SELECT status,original_sha256 FROM wallpapers WHERE id=? AND slug=? AND updated_at_ms=?",
+    data.db_id, data.id, data.updated_at_ms]);
+  if (!work) throw new ApiError(409, "作品已变化，请刷新");
+  const current = await db.query<{ target: string; sha256: string }>([
+    "SELECT target,sha256 FROM wallpaper_assets WHERE wallpaper_id=?", data.db_id]);
+  if (current.some(a => a.target === data.target)) throw new ApiError(409, "该设备已有版本，无法重复添加");
+  if (current.length + data.assets.length > 40) throw new ApiError(400, "作品资源不能超过 40 项");
+  if (work.original_sha256 === data.original.sha256 || current.some(a => a.sha256 === data.original.sha256))
+    throw new ApiError(409, "请选择该设备专用的图片", "duplicate_image");
+  await checkOriginal(db, data.id, data.original.sha256);
+  await verifyFiles(db, data.id, originalKey(data.id, data.original), data);
+
+  const now = Math.max(Date.now(), data.updated_at_ms + 1);
+  const statements: Statement[] = [[`UPDATE wallpapers SET updated_at_ms=CASE
+    WHEN updated_at_ms=? AND NOT EXISTS (SELECT 1 FROM wallpaper_assets WHERE wallpaper_id=? AND target=?)
+    THEN CAST(? AS BIGINT) ELSE NULL END WHERE slug=? AND id=?`,
+    data.updated_at_ms, data.db_id, data.target, now, data.id, data.db_id]];
+  registerAssets(statements, data.id, data.db_id, data, now, false);
+  await commitAssets(db, statements);
+  return { id: data.id, target: data.target, status: work.status, asset_count: data.assets.length };
+}
+
 /** 同一 slug 的清单代表全部设备，重新发布时保留作品创建时间和首次发布时间。 */
 export async function publish(db: CatalogStore, item: Manifest, submission?: Submission) {
   const workSlug = item.slug;
@@ -70,17 +142,7 @@ export async function publish(db: CatalogStore, item: Manifest, submission?: Sub
   }
   const master = hash && existing?.original_sha256 === hash && existing.original_key
     ? existing.original_key : originalKey(workSlug, item.original);
-  const files = [
-    { key: master, privateFile: true, file: item.original },
-    ...item.assets.map(file => ({ key: assetKey(workSlug, file, item.original), privateFile: false, file })),
-  ];
-  for (const { key, privateFile, file } of files) {
-    if (!privateFile && key === master) continue; // 同一份原件已在首项核验。
-    const info = await db.head(privateFile, key);
-    if (!info || info.size !== file.size_bytes || info.mime !== file.mime_type || info.sha256 !== file.sha256) {
-      throw new ApiError(409, "对象不存在或元数据不符，拒绝发布");
-    }
-  }
+  await verifyFiles(db, workSlug, master, item);
 
   const now = Math.max(Date.now(), Number(existing?.updated_at_ms ?? 0) + 1);
   const status = submission?.status ?? "published";
@@ -112,29 +174,9 @@ export async function publish(db: CatalogStore, item: Manifest, submission?: Sub
       AND (target || '/' || role || '/' || variant) NOT IN (${variants.map(() => "?").join(",")})`,
       workSlug, ...variants]);
   }
-  for (const a of item.assets) {
-    statements.push([`INSERT INTO wallpaper_assets(wallpaper_id,target,role,variant,object_key,mime_type,
-      width,height,size_bytes,sha256,duration_ms,video_codec,frame_rate,created_at_ms)
-      VALUES((SELECT id FROM wallpapers WHERE slug=? AND id=COALESCE(?,id)),?,?,?,?,?,?,?,?,?,?,?,?,?)
-      ON CONFLICT(wallpaper_id,target,role,variant) DO UPDATE SET
-        object_key=excluded.object_key,mime_type=excluded.mime_type,width=excluded.width,height=excluded.height,
-        size_bytes=excluded.size_bytes,sha256=excluded.sha256,duration_ms=excluded.duration_ms,
-        video_codec=excluded.video_codec,frame_rate=excluded.frame_rate`,
-      workSlug, existing ? Number(existing.id) : null, a.target, a.role, a.variant, assetKey(workSlug, a, item.original),
-      a.mime_type, a.width, a.height, a.size_bytes, a.sha256, a.duration_ms ?? null,
-      a.video_codec ?? null, a.frame_rate ?? null, now]);
-  }
-  statements.push([`DELETE FROM retired_assets WHERE object_key IN
-    (SELECT object_key FROM wallpaper_assets WHERE wallpaper_id=(SELECT id FROM wallpapers WHERE slug=?))`, workSlug]);
+  registerAssets(statements, workSlug, existing ? Number(existing.id) : null, item, now, true);
   if (submission) statements.push(...submission.relations);
-  try {
-    await db.batch(statements);
-  } catch (error) {
-    const reason = error instanceof Error ? error.message + " " + String(error.cause) : "";
-    if (/unique constraint|not null constraint|not-null constraint/i.test(reason))
-      throw new ApiError(409, "图片重复或作品已变化，请刷新后重试");
-    throw error;
-  }
+  await commitAssets(db, statements);
   return { id: workSlug, status, asset_count: item.assets.length };
 }
 

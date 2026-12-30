@@ -153,7 +153,7 @@ export default function Gallery({ view, detail, picks = [], groups, initial, cat
   }
 
   const saved = new Set(favorites.map(w => w.id));
-  return <main className={s.site + (stage ? " " + s.immersive : "")}>
+  return <main className={s.site + (stage ? " " + s.immersive : "")} data-detail={view === "detail" && !focus}>
     {!focus && <header className={s.header}>
       <Link href="/" className={s.logo} aria-label="云屿壁纸首页" prefetch={false}>
         <img src="/yunyu-128.png" alt="" width={42} height={42} />云屿壁纸

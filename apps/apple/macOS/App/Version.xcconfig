@@ -1,0 +1,3 @@
+// Mac 客户端独立版本，主分支打包流程仅读取这里的发布版本号。
+MARKETING_VERSION = 1.2.4
+CURRENT_PROJECT_VERSION = 10300

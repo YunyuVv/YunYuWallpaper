@@ -51,7 +51,7 @@ AGENT_ADMIN_SCOPES=wallpaper:read,wallpaper:write,wallpaper:publish,group:write
 | 权限 | 授权范围 |
 | --- | --- |
 | `wallpaper:read` | 查询作品、分组、统计、规格和查重。没有数据库浏览及签名下载能力 |
-| `wallpaper:write` | 上传文件、创建草稿、编辑、整理和替换。修改已上架作品还需发布权限 |
+| `wallpaper:write` | 上传文件、创建草稿、编辑、整理、追加设备版本和替换。修改已上架作品还需发布权限 |
 | `wallpaper:publish` | 上下架。直接创建已发布作品还需写权限 |
 | `group:write` | 创建和编辑分类、标签、专题。调整可见性会影响前台展示 |
 | `wallpaper:delete` | 删除未上架的纯静态作品。移除未使用的分组还需分组写权限。默认关闭 |
@@ -91,6 +91,21 @@ pnpm -s admin wallpaper delete summer-breeze --confirm summer-breeze
 - 上传对象与登记作品是两个阶段。失败后可能留下已上传对象，重试会检查对象摘要。草稿不出现在公开列表，但已上传的公开预览文件可能通过直链访问。
 - 替换只支持单设备纯图片，沿用原状态、标题、分类、标签及专题。删除仅限草稿或已下架纯图片，仍保留私有母版。CLI 不执行物理清桶。
 
+### 为已有作品添加设备版本
+
+同一作品按设备提供不同构图。先按 slug 查全量规格，再为缺少的设备准备一张静态图。下例在本机操作，正式环境须先核对服务版本及权限，并为每条命令加 `--env prod`。
+
+```sh
+pnpm -s admin wallpaper show summer-breeze
+pnpm -s admin wallpaper add-target summer-breeze "./成品/手机.png" --target phone
+pnpm -s admin wallpaper add-target summer-breeze "./成品/手机.png" --target phone --apply
+pnpm -s admin wallpaper show summer-breeze
+```
+
+- 设备必填，`phone` 对应手机，`tablet` 对应 iPad 等平板，`desktop` 对应桌面。命令一次只收一张图片，不自动裁切。为下一台设备追加时重新预演。
+- 原作品保持草稿、已下架或已发布状态。已发布作品的新增版本会随作品公开，执行前确认授权范围并核对 `wallpaper:publish` 权限。不能在此次命令中传标题、分类或状态。
+- 设备已存在时停止，不覆盖。提交时使用当前版本，提交后核对作品编号、状态、新旧规格和摘要。409 或网络中断先执行 `show` 回查。成功后可按设备查询公开详情。完整清单重发会替换所有资源，不能用于单独追加。
+
 ### 分类、标签和专题
 
 ```sh
@@ -110,7 +125,7 @@ pnpm -s admin tag delete wind --confirm wind
 | 接口 | 约定 |
 | --- | --- |
 | `GET /api/v1/agent/library` | 支持 `id` 精确查找及 `q/status/type/target/category/page`。返回作品、分组、统计、匹配数、页数、权限和单桶模式，省略访问链接 |
-| `POST /api/v1/agent/library` | 提交 JSON。支持 `checkImages/create/edit/replace/organize/changeStatus/delete/saveGroup/removeGroup`。修改作品需当前的 `db_id` 和 `updated_at_ms`，其中 `edit`、`changeStatus` 包在 `version` 中，其余放顶层。编辑、替换不可改状态 |
+| `POST /api/v1/agent/library` | 提交 JSON。支持 `checkImages/create/edit/addTarget/replace/organize/changeStatus/delete/saveGroup/removeGroup`。修改作品需当前的 `db_id` 和 `updated_at_ms`，其中 `edit`、`changeStatus` 包在 `version` 中，其余放顶层。编辑、替换不可改状态 |
 | `PUT /api/v1/agent/upload` | 请求体为文件字节，`Content-Type` 和 `Content-Length` 与实际文件一致。头 `X-Yunyu-File` 为含 `id` 和 `meta` 的 JSON。母版使用 File，成品使用 Asset 加 target |
 
 401 检查令牌是否匹配，403 核对权限，404 检查服务版本、路径和作品，409 回查版本、重复摘要或引用关系，413 检查文件大小，503 检查服务端是否配置令牌和正确权限。CLI 的预演及确认参数用于操作防错，直接调用 API 仍受服务端权限、状态及版本校验约束。

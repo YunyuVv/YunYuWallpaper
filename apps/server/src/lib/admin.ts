@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { ApiError, assetUrl, publish, retireAssets } from "./catalog.ts";
+import { ApiError, addTarget, assetUrl, publish, retireAssets } from "./catalog.ts";
 import type { CatalogStore, Statement } from "./database";
-import { manifest, slug, target, type Manifest } from "./manifest.ts";
+import { manifest, slug, target, targetImages, type Manifest } from "./manifest.ts";
 
 const kinds = z.enum(["categories", "tags", "collections"]);
 const status = z.enum(["draft", "published", "archived"]);
@@ -10,6 +10,7 @@ const version = { db_id: z.int().positive(), updated_at_ms: z.int().nonnegative(
 const organize = z.strictObject({ action: z.literal("organize"), id: slug, ...version, ...links, category: slug.optional() });
 export const mutation = z.discriminatedUnion("action", [
   organize,
+  targetImages.safeExtend({ action: z.literal("addTarget"), id: slug, ...version }),
   z.strictObject({ action: z.literal("checkImages"), hashes: z.array(z.string().regex(/^[a-f0-9]{64}$/)).min(1).max(80) }),
   z.strictObject({ action: z.literal("changeStatus"), id: slug, status: z.enum(["published", "archived"]), version: z.strictObject(version).optional() }),
   z.strictObject({ action: z.literal("create"), item: manifest, status: z.enum(["published", "draft"]), ...links }),
@@ -98,6 +99,7 @@ async function organizeWork(db: CatalogStore, data: z.infer<typeof organize>) {
 /** 创建作品核对完整清单，日常编辑只更新资料和关联，避免误删其他终端文件。 */
 export async function changeLibrary(db: CatalogStore, raw: unknown) {
   const data = mutation.parse(raw);
+  if (data.action === "addTarget") return addTarget(db, data);
   if (data.action === "organize") return organizeWork(db, data);
   if (data.action === "checkImages") {
     // 预检只读摘要索引，不触及对象存储。旧库与并发上传仍由上传和创建时的检查兜底。

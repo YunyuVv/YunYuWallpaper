@@ -30,6 +30,16 @@ export const asset = file.extend({
     fields.every(value => (value !== undefined) === video);
 }, "视频用途、文件类型和视频元数据必须一致");
 
+/** 共用完整清单与单设备追加的规格约束，防止跨设备拼接封面和成品。 */
+const assetList = z.array(asset).min(2).max(40).refine(assets => {
+  const unique = new Set(assets.map(a => [a.target, a.role, a.variant].join("/")));
+  return unique.size === assets.length && [...new Set(assets.map(a => a.target))].every(device => {
+    const group = assets.filter(a => a.target === device);
+    return group.filter(a => a.role === "thumbnail").length === 1 &&
+      group.some(a => a.role === "image" || a.role === "video");
+  });
+}, "资源规格不能重复，每个终端都需要一张缩略图和至少一份图片或视频成品");
+
 /** 一个清单描述整件作品，每个列出的终端都要有唯一缩略图和至少一份成品。 */
 export const manifest = z.strictObject({
   slug,
@@ -41,15 +51,14 @@ export const manifest = z.strictObject({
   attribution: z.string().max(500).optional(),
   source_url: z.url({ protocol: /^https?$/ }).max(2048).optional(),
   original: file,
-  assets: z.array(asset).min(2).max(40),
-}).refine(({ assets }) => {
-  const unique = new Set(assets.map(a => [a.target, a.role, a.variant].join("/")));
-  return unique.size === assets.length && [...new Set(assets.map(a => a.target))].every(device => {
-    const group = assets.filter(a => a.target === device);
-    return group.filter(a => a.role === "thumbnail").length === 1 &&
-      group.some(a => a.role === "image" || a.role === "video");
-  });
-}, "资源规格不能重复，每个终端都需要一张缩略图和至少一份图片或视频成品");
+  assets: assetList,
+});
+
+/** 追加时仅接受一个设备的静态文件，不允许同时修改作品资料或上下架。 */
+export const targetImages = z.strictObject({
+  target, original: file.refine(f => f.mime_type.startsWith("image/")), assets: assetList,
+}).refine(input => input.assets.every(a => a.target === input.target &&
+  ["thumbnail", "preview", "image"].includes(a.role)), "只允许指定设备的静态图片");
 
 /** 已通过发布约束的完整作品。 */
 export type Manifest = z.infer<typeof manifest>;

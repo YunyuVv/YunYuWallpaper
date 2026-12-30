@@ -19,7 +19,7 @@ const icons = { categories: FolderClosed, tags: Tag, collections: Layers };
 /** 当前管理分区。 */
 type Section = keyof typeof sections;
 /** 每次只打开一个编辑窗口。 */
-type Active = { kind: "uploadMany"; files: File[] } | { kind: "manageMany"; library: Library } | { kind: "works"; work?: Work } | { kind: Kind; group?: Group };
+type Active = { kind: "uploadMany"; files: File[] } | { kind: "manageMany"; library: Library } | { kind: "works"; work?: Work; addDevice?: boolean } | { kind: Kind; group?: Group };
 
 /** 分组列表显示全库引用数，排序和显隐仅适用于分类与专题。 */
 function Groups({ kind, entries, edit }: { kind: Kind; entries: Group[]; edit: (group?: Group) => void }) {
@@ -140,8 +140,8 @@ export default function Admin() {
     setActive({ kind: "uploadMany", files });
   }
   /** 概览、表格与网格共用编辑器。 */
-  function edit(work: Work) {
-    setActive({ kind: "works", work });
+  function edit(work: Work, addDevice = false) {
+    setActive({ kind: "works", work, addDevice });
   }
   /** 桌面和窄屏共用栏目与选中状态。 */
   function nav(key: Section, label = sections[key]) {
@@ -189,7 +189,7 @@ export default function Admin() {
     </main>
     {active && (active.kind === "uploadMany" ? <BatchUpload initial={active.files} library={library} close={() => setActive(undefined)} done={done} /> :
       active.kind === "manageMany" ? <BatchManage library={active.library} close={() => setActive(undefined)} done={done} /> :
-      active.kind === "works" ? <Editor many={many} library={library} work={active.work} close={() => setActive(undefined)} done={done} /> :
+      active.kind === "works" ? <Editor many={many} library={library} work={active.work} addDevice={active.addDevice} close={() => setActive(undefined)} done={done} /> :
       <GroupEditor kind={active.kind} group={active.group}
         hasFeatured={library.collections.some(g => g.id === "featured")} close={() => setActive(undefined)} done={done} />)}
     {notice && <div role="status" className="toast">{notice}</div>}

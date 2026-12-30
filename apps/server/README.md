@@ -50,6 +50,8 @@ NEXT_PUBLIC_WEB_CATALOG_URL=https://gallery.example.com pnpm dev:server
 
 从仓库根目录运行 `pnpm dev:server`，访问[壁纸库](http://localhost:16666/wallpapers)，用当前已上架作品和分组的 slug 检查 `/wallpapers/<slug>`、`/categories/<slug>` 和 `/collections/<slug>`。刷新和复制分享应保留作品。空专题库可访问 [专题目录](http://localhost:16666/collections)，不存在的详情应返回 404。另核对 [sitemap.xml](http://localhost:16666/sitemap.xml)、[robots.txt](http://localhost:16666/robots.txt)、[下载页](http://localhost:16666/download)和原后台。外部反向代理需保留站点 Host 和协议，以便生成正确的绝对链接。
 
+直达详情并从网格进入各检查一次。切换笔记本、平板方向和本机屏幕，确认画幅变化且已选下载规格保持不变。重播双折叠和三折叠，中途切换设备、调整窗口或进入纯净预览，确认无残留面板。系统减少动态效果时应直接展示整屏。可从仓库根目录运行 `node --test apps/server/tests/device-motion.test.mjs` 单独检查时序与取消逻辑。
+
 ## 验证与部署
 
 | 命令 | 用途 |
