@@ -189,7 +189,8 @@ struct SettingsView: View {
     /// 隐藏 Dock 时保留菜单栏入口，避免关闭主窗口后失去操作入口。
     private var systemSection: some View {
         Section("启动与常驻") {
-            Toggle("登录时打开", isOn: Binding(get: { autoLaunchEnabled }, set: setAutoLaunch))
+            // 显式闭包避免 Swift 6.3.3 在 Release 构建中转换隔离方法引用时崩溃。
+            Toggle("登录时打开", isOn: Binding(get: { autoLaunchEnabled }, set: { setAutoLaunch($0) }))
             Toggle("显示菜单栏图标", isOn: $menuBarEnabled)
                 .disabled(dockIconHidden)
             Toggle("隐藏 Dock 图标", isOn: Binding(

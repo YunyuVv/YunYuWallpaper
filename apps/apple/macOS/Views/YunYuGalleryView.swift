@@ -87,7 +87,7 @@ struct YunYuGalleryContent: View {
         .environment(\.yunYuArtworkRetry, artworkRetry)
         .environment(\.yunYuFavoriteKeys, Set(favorites.map(\.key)))
         .navigationTitle("云屿图库")
-        .wallpaperSearch(text: Binding(get: { store.filter.keyword }, set: store.search), prompt: "搜索壁纸")
+        .wallpaperSearch(text: Binding(get: { store.filter.keyword }, set: { store.search($0) }), prompt: "搜索壁纸")
         .onChange(of: scrollIdentity) { skippedPages = 0 }
         .toolbar {
             Button(store.failure == nil ? "刷新" : "重试", systemImage: "arrow.clockwise", action: reload)
@@ -192,7 +192,7 @@ struct YunYuGalleryContent: View {
             .frame(maxWidth: 132, alignment: .trailing)
             .help(selected)
             Menu {
-                Picker("排序", selection: Binding(get: { store.filter.order }, set: store.sort)) {
+                Picker("排序", selection: Binding(get: { store.filter.order }, set: { store.sort($0) })) {
                     Text("最新优先").tag(YunYuOrder.latest)
                     Text("最早优先").tag(YunYuOrder.oldest)
                 }
