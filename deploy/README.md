@@ -11,6 +11,7 @@ GitHub Actions 按一次推送包含的全部变更匹配路径。只改文档�
 | 仅改 OpenNext、Wrangler 配置或 Worker 静态资源脚本 | 只运行 Worker 流程。生产绑定独立维护，见[生产环境](cloudflare/README.md#自动部署) |
 | 仅改 Worker 或 Docker 工作流 | 只执行改动的工作流 |
 | macOS 工程 `MARKETING_VERSION` 升高 | [构建 DMG](../.github/workflows/build-dmg.yml) 并创建对应 GitHub Release，详见[版本规则](macos/README.md#更新来源) |
+| Windows 工程、共享图标或 Windows 工作流 | [Build Windows](../.github/workflows/build-windows.yml) 在所有分支执行离线检查和 x64 构建，上传 [Actions 程序包](../apps/windows/README.md#github-自动构建)，保留 14 天 |
 
 两条服务端流水线互相独立。推送后可在仓库根目录执行 `gh run list --commit "$(git rev-parse HEAD)"` 查看结果。自动发布不迁移数据库、不替换 1Panel 正在运行的容器。
 

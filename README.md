@@ -10,7 +10,8 @@
 | --- | --- | --- |
 | [apps/apple](apps/apple/README.md) | 一个 Xcode 工程、两个原生应用 Target | [macOS](apps/apple/macOS/README.md) · [iPhone 与 iPad](apps/apple/iOS/README.md) · [共享图库](apps/apple/Shared/README.md) |
 | [apps/server](apps/server/README.md) | Next.js 服务 | [访客网站](docs/产品设计/README.md#访客网站)、[管理后台](docs/产品设计/管理后台/README.md)、图库和发布接口 |
-| [Windows](apps/windows/) · [Android](apps/android/) | 各平台原生客户端 | 预留目录，尚未初始化平台工程 |
+| [Windows](apps/windows/README.md) | .NET 10、WinUI 3 | 图库、沉浸预览、静态和视频壁纸 · [自动构建与下载](apps/windows/README.md#github-自动构建) |
+| [Android](apps/android/) | 原生客户端 | 预留目录，尚未初始化平台工程 |
 | [packages/api-contracts](packages/api-contracts/openapi.yaml) | 多端接口定义 | OpenAPI 图库与发布契约 |
 | [media-processing](packages/media-processing/) · [storage](packages/storage/) | 媒体处理与存储 | 媒体工具共享静态图规格与主色采样，存储模块预留 |
 | [tools/admin](tools/admin/) | [yunyu-wallpaper-admin](.agents/skills/yunyu-wallpaper-admin/SKILL.md) | [Agent 后台管理](docs/API接口/Agent后台管理.md)，从根目录运行 `pnpm -s admin --help` |

@@ -1,6 +1,6 @@
 # 在 Mac 上开发与验证 Windows 客户端
 
-**状态为待定。** 已有可供评估的 Windows 电脑，尚未选定连接或构建方式。[Windows 工程](../../../apps/windows/README.md)只有预留说明，未配置远程访问、Windows 构建任务或云电脑。本文记录可选方案与验证方法，暂不排入开发计划。
+**Mac 远程连接方案待定。** [Windows 工程](../../../apps/windows/README.md)已在 Windows 本机完成首版构建。本文保留从 Mac 远程开发的可选方案，本机构建与测试以工程说明为准。
 
 ## 如何连接已有电脑
 
@@ -19,7 +19,7 @@
 [产品设计](../../产品设计/Windows/README.md)涉及静态壁纸、视频、托盘和多屏选择。候选技术沿用 C#、.NET 和 [WinUI 3](https://learn.microsoft.com/zh-cn/windows/apps/winui/)，通过 Win32 与桌面交互。可参考 Lively 的[桌面窗口处理](https://github.com/lively-community/lively/blob/core-separation/src/Lively/Lively/Core/WinDesktopCore.cs)。Explorer 的窗口层级可能随系统版本变化，需要实机验证。
 
 1. **Mac 本地检查。** 将图库请求、缓存、选图规则和可独立测试的界面状态放到普通 .NET 类库。对该类库和测试工程执行 `dotnet build`、`dotnet test`，或用 `dotnet watch test` 持续运行。模拟播放器可验证切换静态图时的停止顺序。依赖 XAML 运行时的测试留在 Windows，参见[微软测试指南](https://learn.microsoft.com/en-us/windows/apps/develop/testing/)。
-2. **Windows 编译。** 若要检查未提交的修改，可通过 SSH 在远端工作副本开发，或先将本次源码同步到专用目录再构建。核对构建输入和日志，避免覆盖另一端未提交的改动。也可在开发分支推送后用 [GitHub Actions](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/ci-for-winui3) 的 Windows 运行器编译 WinUI、执行适用的自动化测试并保留产物。结果仅覆盖对应提交。
+2. **Windows 编译。** 若要检查未提交的修改，可通过 SSH 在远端工作副本开发，或先将本次源码同步到专用目录再构建。核对构建输入和日志，避免覆盖另一端未提交的改动。推送 Windows 相关改动后，可通过 [Build Windows](../../../apps/windows/README.md#github-自动构建) 查看对应提交的检查结果并下载程序包。工作流的测试、构建和文件检查已用干净源码副本及本地 NuGet 缓存验证，GitHub 托管运行器和产物上传待首次推送验证。
 3. **桌面验收。** 在目标 Windows 10、11 电脑上验证静态图设置、视频位于图标下方、切换后停止解码、Explorer 重启恢复、显示器断开重连及休眠唤醒。[远程桌面策略](https://learn.microsoft.com/windows/client-management/mdm/policy-csp-admx-terminalserver)可能隐藏壁纸。最终画面、多屏、GPU 占用与功耗在本机桌面确认。
 
 ## 已有电脑不可用时

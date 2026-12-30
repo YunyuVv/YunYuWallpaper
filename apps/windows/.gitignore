@@ -1,0 +1,17 @@
+# 项目内的 SDK、NuGet 缓存和发布目录由根目录的 build/ 规则覆盖
+# .NET 编译输出和测试结果
+bin/
+obj/
+TestResults/
+*.binlog
+
+# Visual Studio 本机配置
+.vs/
+*.user
+*.suo
+*.sln.docstates
+
+# Windows 应用打包产物和本机签名证书
+AppPackages/
+BundleArtifacts/
+*.pfx

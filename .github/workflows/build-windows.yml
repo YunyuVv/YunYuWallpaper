@@ -1,0 +1,64 @@
+name: Build Windows
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'apps/windows/**'
+      - '!apps/windows/**/*.md'
+      - '!apps/windows/**/.gitignore'
+      # YunYu.csproj 将共享图标复制为 Logo.png。
+      - 'apps/server/public/yunyu-128.png'
+      - '.github/workflows/build-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.405'
+
+      - name: 运行离线检查
+        run: ./apps/windows/dev.ps1 test
+
+      - name: 构建自包含的 Windows x64 程序
+        run: ./apps/windows/dev.ps1 publish
+
+      - name: 检查程序、运行时和界面资源
+        run: |
+          $output = 'apps/windows/build/win-x64'
+          foreach ($file in @(
+            'YunYuWallpaper.exe', 'YunYuWallpaper.dll', 'YunYuWallpaper.pri',
+            'YunYuWallpaper.runtimeconfig.json', 'Core.dll', 'coreclr.dll',
+            'Microsoft.ui.xaml.dll', 'Microsoft.WindowsAppRuntime.dll', 'YunYu.ico', 'Logo.png'
+          )) {
+            $path = Join-Path $output $file
+            if (!(Test-Path -LiteralPath $path -PathType Leaf) -or (Get-Item -LiteralPath $path).Length -eq 0) {
+              throw "缺少构建产物或文件为空：$file"
+            }
+          }
+
+      - name: 上传 Windows 程序包
+        uses: actions/upload-artifact@v7
+        with:
+          name: YunYuWallpaper-win-x64-${{ github.run_number }}
+          path: apps/windows/build/win-x64/
+          if-no-files-found: error
+          retention-days: 14

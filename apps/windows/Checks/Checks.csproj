@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <ApplicationManifest>../YunYu/app.manifest</ApplicationManifest>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Core/Core.csproj"/>
+    <Compile Include="../YunYu/Desktop.cs" Link="Desktop.cs"/>
+    <Compile Include="../YunYu/DesktopLayer.cs" Link="DesktopLayer.cs"/>
+    <Compile Include="../YunYu/VideoWallpaper.cs" Link="VideoWallpaper.cs"/>
+  </ItemGroup>
+</Project>

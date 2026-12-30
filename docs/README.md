@@ -1,6 +1,6 @@
 # 云屿壁纸文档
 
-macOS 客户端已有本地壁纸和在线素材浏览功能。Next.js 图库服务提供网页后台、发布与查询接口。macOS 的「发现」从本地素材库取图，Debug 和 Release 都可从侧栏打开[云屿图库](../apps/apple/macOS/README.md)。[iPhone 与 iPad](../apps/apple/iOS/README.md)可浏览、预览、收藏与保存在线壁纸。Windows 和 Android 处于规划阶段。
+macOS 客户端已有本地壁纸和在线素材浏览功能。Next.js 图库服务提供网页后台、发布与查询接口。macOS 的「发现」从本地素材库取图，Debug 和 Release 都可从侧栏打开[云屿图库](../apps/apple/macOS/README.md)。[iPhone 与 iPad](../apps/apple/iOS/README.md)可浏览、预览、收藏与保存在线壁纸。[Windows](../apps/windows/README.md)支持图库、静态和视频壁纸。Android 处于规划阶段。
 
 ## 接手开发
 

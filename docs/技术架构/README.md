@@ -22,13 +22,14 @@
 | --- | --- |
 | [apps/server/](../../apps/server/) | 同一 Next.js 工程提供访客网站、管理页面、管理接口、公开图库接口与发布接口，包含数据库迁移和测试 |
 | [apps/apple/](../../apps/apple/README.md) | [macOS](../../apps/apple/macOS/) 与 [iOS](../../apps/apple/iOS/) 各有应用入口。[Shared](../../apps/apple/Shared/README.md) 保存公共图库、收藏状态与图标，独立检查和测试分别放在 [scripts](../../apps/apple/scripts/) 和 [Tests](../../apps/apple/Tests/)。详见[开发指南](../../apps/apple/AGENTS.md) |
-| [apps/windows/](../../apps/windows/)、[apps/android/](../../apps/android/) | 仅预留平台说明，尚未初始化工程 |
+| [apps/windows/](../../apps/windows/README.md#源码地图) | WinUI 3 窗口、Windows 静态桌面接口及 MediaPlayer 单屏视频图层，.NET 10 类库处理图库、校验、存储和播放策略 |
+| [apps/android/](../../apps/android/) | 仅预留平台说明，尚未初始化工程 |
 | [packages/api-contracts/](../../packages/api-contracts/openapi.yaml) | 多端使用的图库与 CLI 发布契约。网页私有接口另见 [API 说明](../API接口/README.md) |
 | [media-processing/](../../packages/media-processing/)、[storage/](../../packages/storage/) | media-processing 提供[静态图规格与采色](../../packages/media-processing/image.mjs)，storage 预留。存储客户端和清单校验仍在服务端源码中 |
 | [tools/publish/](../../tools/publish/) | 发布命令与本机旧文件清理。[image/](../../tools/image/) 提供图片处理，[video/](../../tools/video/) 和 [generate/](../../tools/generate/) 仅预留入口 |
 | [assets/](../../assets/) 与 本地 `壁纸素材/` | 品牌设计源文件纳入 Git，壁纸候选图、成品和素材索引仅在本地保存。归档不会自动发布到图库，应用与服务仅打包自身需要的资源 |
 | [deploy/](../../deploy/) | [Docker](../../deploy/docker/README.md)、[1Panel](../../deploy/1panel/README.md) 与 [Cloudflare](../../deploy/cloudflare/README.md) 运行指引。镜像和 Worker 构建入口在服务端工程 |
-| [.github/workflows/](../../.github/workflows/) 与 [version/](../../version/version.json) | [API 镜像发布](../../.github/workflows/api-image.yml)、macOS 安装包工作流与客户端更新清单，保留旧版本读取的路径 |
+| [.github/workflows/](../../.github/workflows/) 与 [version/](../../version/version.json) | [API 镜像发布](../../.github/workflows/api-image.yml)、[Windows x64 自动构建](../../.github/workflows/build-windows.yml)、macOS 安装包工作流与客户端更新清单，保留旧版本读取的路径 |
 | [docs/](../README.md) | 当前架构、产品行为、接口、运维、开发计划与验证记录，维护要求见[仓库规范](../../AGENTS.md) |
 | 本地 `localDocs/` | 仅在本机暂存账号资源清单等私有资料，由 Git 忽略，不随仓库分发 |
 
