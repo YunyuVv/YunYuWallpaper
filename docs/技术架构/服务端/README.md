@@ -60,6 +60,8 @@
 
 分享只写入作品 slug。收藏使用 `localStorage` 的 `yunyu.web.favorites.v1` 保存展示摘要，外部图库追加规范化来源作为后缀，打开时重新查详情。点击下载调用[附件接口](../../../apps/server/src/app/api/v1/wallpapers/%5Bid%5D/download/route.ts)，`browserDownload` 通过公开视图重新匹配 slug、设备和成品摘要，不接收对象键或自定义文件名。单桶签名包含附件文件名，本机模拟桶使用同源下载。失败时允许重新选择或重试。网页只取链接，文件传输与保存交给浏览器。
 
+[客户端下载页](../../../apps/server/src/app/%28web%29/download/page.tsx)在构建时导入 [Mac 更新清单](../../../version/version.json) 的 `latest`，展示版本、DMG 链接和十进制 MB 大小。Worker 与 Docker 使用同一份清单，[镜像构建上下文](../../../.dockerignore)只放行这个版本文件。发布顺序见 [macOS 更新来源](../../../deploy/macos/README.md#更新来源)。
+
 ## 单管理员后台
 
 数据库页面只读当前 SQLite / D1 库或 PostgreSQL 当前模式的实体表。每次查询先验证会话，再按数据库目录匹配表名，排除 SQLite 和 Cloudflare 内部表。只从元数据构造并转义标识符，分页参数绑定，按主键顺序读取。部分凭据列（包括 `admin_access.session_hash`）在 SQL 查询时替换为「已隐藏」。新建包含敏感字段的表时应同步检查 [projection](../../../apps/server/src/lib/table-browser.ts) 的脱敏范围。

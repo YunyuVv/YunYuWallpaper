@@ -1,16 +1,16 @@
 {
   "latest": {
-    "version": "1.2.4",
+    "version": "1.0.0",
     "build": 10300,
-    "title": "1.2.4 发布",
-    "notes": "- 1.2.4 版本的修复和改进\n- 新增功能预告\n- 性能优化",
-    "pub_date": "2026-03-02",
-    "download_url": "https://github.com/Idea-flow/wallpaper/releases/download/v1.2.4/wallpaper-1.2.4.dmg",
-    "size_bytes": 123456789,
-    "sha256": ""
+    "title": "云屿壁纸 1.0.0 发布",
+    "notes": "- 统一顶部导航，可在标准与沉浸模式间切换\n- 云屿图库支持按图片和动态视频筛选\n- 点击放大镜或按 ⌘F 展开搜索，按 Esc 收起\n- 优化壁纸预览、缩略图加载和多显示器选择",
+    "pub_date": "2026-12-30",
+    "download_url": "https://github.com/YunyuVv/YunYuWallpaper/releases/download/v1.0.0/YunYuWallpaper-1.0.0.dmg",
+    "size_bytes": 8585968,
+    "sha256": "d11e670e9ed425dd64345c0759397892865982f58ae841807b52dac93514d59b"
   },
   "minimum": {
-    "version": "1.2.0",
-    "build": 10200
+    "version": "1.0.0",
+    "build": 10300
   }
 }

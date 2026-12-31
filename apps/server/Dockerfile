@@ -7,6 +7,7 @@ COPY apps/server/package.json apps/server/package.json
 COPY packages/ packages/
 RUN corepack enable && pnpm install --filter @wallpaper/server... --frozen-lockfile --ignore-scripts
 COPY apps/server/ apps/server/
+COPY version/version.json version/version.json
 RUN pnpm build:server
 
 # 只复制运行需要的文件，不把编译环境和壁纸素材带入成品镜像。

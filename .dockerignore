@@ -3,6 +3,7 @@
 !package.json
 !pnpm-workspace.yaml
 !pnpm-lock.yaml
+!version/version.json
 !apps/server/package.json
 !apps/server/next.config.ts
 !apps/server/tsconfig.json
