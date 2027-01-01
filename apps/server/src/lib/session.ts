@@ -56,7 +56,7 @@ export async function login(db: CatalogStore, value: unknown) {
 }
 
 /** 每个请求重新校验会话，退出时仅撤销发起请求的会话。 */
-export async function authenticate(request: Request, db: CatalogStore, logout = false) {
+export async function authenticate(request: Pick<Request, "headers">, db: CatalogStore, logout = false) {
   const token = request.headers.get("cookie")?.split(/;\s*/).find(part => part.startsWith(cookie + "="))?.split("=")[1];
   if (!token || !/^[a-f0-9]{64}$/.test(token)) throw new ApiError(401, "请登录");
   const hash = fingerprint(token);

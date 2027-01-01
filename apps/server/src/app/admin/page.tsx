@@ -158,7 +158,8 @@ export default function Admin() {
           aria-label={drawer ? "收起菜单" : "打开菜单"} onClick={() => setDrawer(!drawer)}>{drawer ? <X /> : <Menu />}</button>
         <Brand />
         <nav id="sections" className={drawer ? "open" : ""} aria-label="管理菜单">
-          {nav("works")}{nav("categories", "分类")}{nav("tags", "标签")}{nav("collections", "专题")}{nav("overview")}
+          {nav("works")}<a href="/admin/studio">创作工坊</a>
+          {nav("categories", "分类")}{nav("tags", "标签")}{nav("collections", "专题")}{nav("overview")}
         </nav>
         <a className="dbLink" href="/admin/database" aria-label="数据库" title="数据库"><Database /><span>数据库</span></a>
         <a className="docsLink" href="/admin/api-docs" target="_blank" rel="noopener" aria-label="API 文档"><BookOpen /><span>API 文档</span></a>

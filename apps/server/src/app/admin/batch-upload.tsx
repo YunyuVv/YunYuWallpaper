@@ -15,7 +15,8 @@ type Entry = {
 /** 查重只返回管理员需要核对的标题和作品标识。 */
 type Match = { sha256: string; id: string; title: string };
 /** 批量上传既可以直接打开，也可以承接单件表单中的多选。 */
-type Props = { library: Library; initial: File[]; close: () => void; done: (notice: string) => void };
+type Props = { library: Library; initial: File[]; close: () => void; done: (notice: string) => void;
+  studioTarget?: keyof typeof devices };
 
 /** 图片列表只挂载小图，移除文件或退出弹窗时立即回收临时地址。 */
 function Miniature({ info }: { info: Inspection }) {
@@ -31,7 +32,7 @@ function Miniature({ info }: { info: Inspection }) {
 }
 
 /** 同批与图库分别查重，逐件完成编码、上传和登记，不同时持有多套 4K 成品。 */
-export function BatchUpload({ library, initial, close, done }: Props) {
+export function BatchUpload({ library, initial, close, done, studioTarget }: Props) {
   const [rows, setRows] = useState<Entry[]>([]);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -209,8 +210,8 @@ export function BatchUpload({ library, initial, close, done }: Props) {
         <fieldset className="fields" disabled={!!busy}>
           <label>统一分类<select value={category} onChange={e => setCategory(e.target.value)}>
             {!category && <option value="">请先新建分类</option>}{categories}</select></label>
-          <div className="pair"><label>适用设备<select name="target" defaultValue={device}>{options(devices)}</select></label>
-            <label>来源<select name="source" defaultValue={source}>{options(sources)}</select></label></div>
+          <div className="pair"><label>适用设备<select name="target" defaultValue={studioTarget ?? device}>{options(devices)}</select></label>
+            <label>来源<select name="source" defaultValue={studioTarget ? "original" : source}>{options(sources)}</select></label></div>
           <Choices title="tags" entries={library.tags} />
           <Choices title="collections" entries={library.collections} />
         </fieldset>

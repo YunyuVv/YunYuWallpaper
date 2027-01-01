@@ -9,7 +9,7 @@
 | macOS | Swift 6、SwiftUI 与 AppKit 管理界面和桌面窗口，SwiftData 保存本地数据，AVFoundation 处理视频 | [源码地图](macOS/README.md) · [构建与专项检查](../../apps/apple/AGENTS.md) |
 | iPhone 与 iPad | SwiftUI 自适应导航，SwiftData 本地收藏，PhotoKit 添加照片，系统面板导出 | [源码地图](iOS/README.md) · [构建与验证](../../apps/apple/iOS/README.md) |
 | 访客网站 | Next.js 独立路由、服务端首屏与 React 交互组件，CSS Modules 隔离页面样式，默认读取本站桌面图库，支持单独[配置外部 API](../../apps/server/README.md#网页图库地址) | [访客网站源码与数据流](服务端/README.md#访客网站) · [用户流程](../产品设计/README.md#访客网站) |
-| 管理后台 | Next.js App Router、React、TypeScript 和 CSS。浏览器用 Canvas 和 Mediabunny 处理媒体，服务端无需安装转码程序 | [后台与服务端源码地图](服务端/README.md) · [操作流程](../产品设计/管理后台/README.md) |
+| 管理后台 | Next.js App Router、React、TypeScript 和 CSS。[创作工坊](../产品设计/管理后台/README.md#创作工坊)在浏览器用 Three.js 和 WebGL 2 渲染丝绸光影，用原生 WebGL 2 绘制柔光磨砂玻璃，Canvas 2D 绘制其他风格并承接导出。上传时使用 Canvas 和 Mediabunny 处理媒体，服务端无需安装转码程序 | [后台与服务端源码地图](服务端/README.md) · [操作流程](../产品设计/管理后台/README.md) |
 | 图库 API | Next.js 路由共用校验和业务逻辑。Workers 使用 D1 和 R2 绑定，Node 容器使用 PostgreSQL 和 R2 S3 接口 | [本地启动与检查](../../apps/server/README.md) · [环境配置](../../deploy/README.md) |
 | Agent 后台管理 | [项目 Skill](../../.agents/skills/yunyu-wallpaper-admin/SKILL.md) 指引 [Node CLI](../../tools/admin/index.mjs) 调用独立 Bearer API，复用网页后台的作品与上传逻辑，无需 MCP 服务 | [命令与权限](../API接口/Agent后台管理.md) |
 | 命令行发布 | Node.js 与本机 FFmpeg 生成图片，ffprobe 检查成品，支持一次登记多设备规格。工具直接上传文件，再调用服务端登记清单 | [发布说明](../../tools/publish/README.md) · [清单示例](../../tools/publish/example.json) |

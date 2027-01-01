@@ -20,6 +20,7 @@
     "postgres": "3.4.7",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "three": "0.180.0",
     "zod": "4.6.6"
   },
   "devDependencies": {
@@ -28,6 +29,7 @@
     "@types/node": "^24",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/three": "0.180.0",
     "typescript": "^5.9.3",
     "wrangler": "^4.160.1"
   }

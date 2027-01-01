@@ -13,6 +13,7 @@
 | [src/app/(web)/](../../../apps/server/src/app/%28web%29/) | 各目录的 `page.tsx` 提供[独立页面](../../产品设计/README.md#访客网站)，`server.ts` 查询首屏和元数据，`routes.ts` 规范地址，`browse.tsx` 暂存翻图来源，`gallery.tsx` 管理导航、列表与收藏，`stage.tsx` 负责预览与规格，`catalog.ts` 封装浏览器请求，`gallery.module.css` 控制响应式布局 |
 | [device-preview.tsx](../../../apps/server/src/app/%28web%29/device-preview.tsx) | 作品详情使用的设备选择与屏幕布局。[设备样式](../../../apps/server/src/app/%28web%29/device-preview.module.css)控制机身和面板， [device-motion.ts](../../../apps/server/src/app/%28web%29/device-motion.ts)计算比例、管理 Web Animations 动画。见[专项检查](../../../apps/server/tests/device-motion.test.mjs) |
 | [src/app/admin/page.tsx](../../../apps/server/src/app/admin/page.tsx) | 登录、分区导航、概览、查询状态、分组和设置。[shared.tsx](../../../apps/server/src/app/admin/shared.tsx) 管理页面请求、弹窗和浏览器偏好，[admin.css](../../../apps/server/src/app/admin/admin.css) 管理样式 |
+| [src/app/admin/studio/](../../../apps/server/src/app/admin/studio/) | [入口](../../../apps/server/src/app/admin/studio/page.tsx)在服务端校验现有管理会话。[选片界面](../../../apps/server/src/app/admin/studio/studio.tsx)使用[参数与画幅](../../../apps/server/src/app/admin/studio/model.ts)、[绘图引擎](../../../apps/server/src/app/admin/studio/engine.ts)和[文件导出](../../../apps/server/src/app/admin/studio/output.ts)。[专项测试](../../../apps/server/tests/studio.test.mjs)检查参数重放、种子和画幅 |
 | [src/app/admin/catalog.tsx](../../../apps/server/src/app/admin/catalog.tsx) | 壁纸管理的看图、网格、列表、组合筛选及翻页。概览复用网格。看图模式按当前规格展示静态预览和配色，同页缩略图用作品 ID 关联选择。打开大图才加载分发成品或播放视频 |
 | [src/app/admin/api-docs/](../../../apps/server/src/app/admin/api-docs/page.tsx) | 后台设置页提供接口说明和请求示例。[契约路由](../../../apps/server/src/app/openapi.yaml/route.ts)构建时从共享 OpenAPI 生成静态 `/openapi.yaml`，Workers 构建由[静态资源脚本](../../../apps/server/scripts/cloudflare-assets.mjs)将契约复制进 ASSETS，运行时不读仓库 |
 | [src/app/admin/editor.tsx](../../../apps/server/src/app/admin/editor.tsx) | 作品与分组表单、预览、保存顺序。[media.ts](../../../apps/server/src/app/admin/media.ts) 只在浏览器处理文件 |
@@ -47,6 +48,24 @@
 [发布接口](../../../apps/server/src/app/api/v1/admin/wallpapers/route.ts)先鉴权，再核对两类对象的大小、类型和上传时记录的摘要。[数据库适配层](../../../apps/server/src/lib/database.ts)通过 D1 批处理或 PostgreSQL 事务写入完整清单。失败时数据库回滚，已经上传的对象仍在桶里，可供重试复用。
 
 工具通过 `PUBLISH_TOKEN` 调用 `POST /api/v1/admin/wallpapers`。同一 slug 会替换全部设备的资源登记，保留作品编号、创建时间和首次发布时间。同一设备、用途、规格沿用原有资源编号，删除清单未保留的规格。调整清单或 R2 客户端路径时同步核对仓库根目录的 `tools/publish/index.mjs`，该工具直接导入服务端的 `manifest.ts` 和 `r2.ts`。
+
+## 创作工坊
+
+管理员访问 `/admin/studio` 时服务端通过请求头验证会话，未登录只返回登录界面。`?style=silk` 可直接打开丝绸光影，省略或无法识别风格时使用柔光磨砂玻璃。[编辑与选片](../../../apps/server/src/app/admin/studio/studio.tsx)共用当前序号、参数和勾选。[引擎入口](../../../apps/server/src/app/admin/studio/engine.ts)按种子和目标尺寸重绘候选、预览和成品，切换预设时撤销待绘制的旧图。
+
+[配方](../../../apps/server/src/app/admin/studio/model.ts)保存类型、种子、画幅、色板和两项调节值。玻璃的 `frost` 对象包含构图、光源方向和水平位置，丝绸的 `silk` 对象包含构图、光源方向和绸面旋转角度。仅这两种材质支持版本 2，按六种构图轮换并启用新光照。版本 1 使用原来的三种构图与照明，点击构图或重置时升级。构图键顺序参与种子映射，修改时应保持旧版顺序。导入会校验版本和字段，参数只保存在浏览器和导出的 JSON 中。
+
+[精选](../../../apps/server/src/app/admin/studio/curation.ts)仅采样玻璃、丝绸已绘制的底片。每批按原序号收集 96 × 64 明度图，按亮度分布和相邻三点的明暗变化排除极端曝光与密集纹理。同一构图内用明度相关性和平均绝对差去重，按对比度和细节密度排序，每组取前三分之一并向上取整。切换视图复用结果，修改参数或数量后重新采样。筛选只影响可见序号，保留已勾选项，导出和入库始终按原候选索引取图。
+
+默认的[柔光磨砂玻璃](../../../apps/server/src/app/admin/studio/frost.ts)在首次绘制时创建一个离屏 WebGL 2 上下文，预览、选片和导出复用同一程序。[GLSL 着色器](../../../apps/server/src/app/admin/studio/frost-shader.ts)按曲面距离和法线近似三层玻璃的边缘折射、散射与投影。单个全屏三角形即可完成每块的像素计算，无需场景库。按全图坐标绘制至多 1024 × 1024 的瓦片，立即复制到目标 Canvas 2D。每行瓦片之间让出线程，检查取消状态并重新绑定本图参数。
+
+[丝绸光影](../../../apps/server/src/app/admin/studio/silk.ts)在浏览器首次绘制该风格或其缩略图时动态加载 [Three.js r180](../../../apps/server/package.json)。平面网格随种子弯曲、收束、起伏，用深度缓冲处理前后遮挡。[着色器](../../../apps/server/src/app/admin/studio/silk-shader.ts)根据法线、丝束方向和邻近褶峰的遮光程度计算丝光。长边不超过 432 像素的缩略图用 48 × 120 格，其余用 128 × 320 格。各图共享渲染器，正交相机按整图坐标分块取景，每块至多 1024 × 1024 像素。每行检查取消状态并恢复视口，完成或中止时释放本张网格和材质。
+
+两种材质均要求 WebGL 2，浏览器不支持时仍可选七种 Canvas 2D 风格。分块仅限制离屏缓冲大小，完整目标画布及编码仍受设备内存限制。参数、三维几何和取消检查见 [studio.test.mjs](../../../apps/server/tests/studio.test.mjs)。
+
+[流光曲面](../../../apps/server/src/app/admin/studio/glass.ts)按像素位置计算曲面轮廓、两侧反光和边缘亮线，用固定抖动缓解色带。按行分块使用整图坐标，每块绘制前检查取消信号。预览绘制完成后一次性更新显示，避免在调节参数时显示半幅图片。其余六种风格继续使用路径和渐变绘制。
+
+下载只生成临时文件。批量入库时读取分组，串行编码勾选项，每张编码结束后释放高清画布。停止或生成失败时不打开队列。成功后交给原有 `BatchUpload` 查重、设置资料和保存。工坊仅覆盖本次表单的默认设备与来源，不写管理员偏好。后续请求按原流程逐次校验会话。详见[操作说明](../../产品设计/管理后台/README.md#创作工坊)。
 
 ## 访客网站
 
