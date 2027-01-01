@@ -57,6 +57,17 @@ enum YunYuCatalogChecks {
         let both = YunYuDetail(id: "both", title: "双版本", attribution: nil, description: nil, assets: detail.assets + [image])
         precondition(both.recommendedVersion(screens: [], fitMode: .fill)?.id == image.id)
         precondition(both.recommendedVersion(screens: [], fitMode: .fill, preferVideo: true)?.isVideo == true)
+        // 首页双版本按图片设置。若详情已撤掉图片，不能将这次点击解释为同意下载视频。
+        let dual = YunYuWork(id: both.id, title: both.title, categoryName: "自然",
+                             thumbnailUrl: image.url, hasImage: true, hasVideo: true)
+        let direct = DiscoveryDownload(work: dual, target: YunYuDisplayTarget())
+        let recommended = try direct.version(in: both)
+        precondition(recommended.id == image.id)
+        let changed = YunYuDetail(id: both.id, title: both.title, attribution: nil, description: nil, assets: detail.assets)
+        do {
+            _ = try direct.version(in: changed)
+            preconditionFailure("版本发生变化时必须停止设置")
+        } catch YunYuError.withdrawn {}
         checkResolution()
         checkPreview()
         precondition(YunYuError.message(for: URLError(.networkConnectionLost)) == "网络连接中断，请重试")
@@ -130,7 +141,11 @@ enum YunYuCatalogChecks {
             let candidates = works.filter { video ? $0.hasVideo : $0.hasImage }
             guard let work = candidates.first(where: { $0.title.contains("3840") }) ?? candidates.first else { continue }
             let detail = try await service.detail(id: work.id)
-            guard let asset = detail.versions.first(where: { $0.isVideo == video }) else { throw YunYuError.invalidFile }
+            let target = YunYuDisplayTarget()
+            let direct = DiscoveryDownload(work: work, target: target)
+            let recommended = try direct.version(in: detail)
+            guard let asset = recommended.isVideo == video ? recommended : detail.versions.first(where: { $0.isVideo == video })
+            else { throw YunYuError.invalidFile }
             let cancelled = Task {
                 try await service.download(asset, title: work.title, directory: directory)
             }
@@ -148,6 +163,14 @@ enum YunYuCatalogChecks {
             for await value in progress { values.append(value) }
             print("下载进度回调次数", values.count, "最终百分比", values.last ?? -1)
             precondition(values.last == 100 && values == values.sorted() && values.count <= 100)
+            if asset.id == recommended.id, target.screen != nil {
+                var applied: [UUID] = []
+                try await direct.run(service: service, context: context, target: target, directory: directory) {
+                    applied.append($0.id)
+                }
+                precondition(applied == [item.id] && direct.transfer.failure == nil)
+                print("发现页一键设置重新核验、复用成品和替代回调通过")
+            }
             if !video {
                 try await checkTransfer(asset: asset, work: work, item: item, service: service,
                                         directory: directory, context: context, snapshots: snapshots)

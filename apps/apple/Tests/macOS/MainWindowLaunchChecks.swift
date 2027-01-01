@@ -111,6 +111,9 @@ final class LaunchCheckDelegate: NSObject, NSApplicationDelegate {
             guard let current = WindowManager.mainWindow() else { throw failure("第 \(round) 轮缺少主窗口") }
             current.performClose(nil)
             try await waitFor("关闭时应清理主窗口注册") { WindowManager.mainWindow() == nil }
+            // 模拟 NSView 更新期间已入队的旧窗口回调，不能重新占用主场景。
+            WindowManager.registerMainWindow(current)
+            try require(WindowManager.mainWindow() == nil, "关闭后的迟到回调不能恢复旧窗口")
             try await Task.sleep(for: .milliseconds(150))
             for _ in 0..<3 { WindowManager.showMainWindow() }
             try await waitFor("关闭后应通过 SwiftUI 重建主窗口") { WindowManager.mainWindow()?.isVisible == true }

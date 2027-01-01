@@ -9,6 +9,13 @@ final class CurrentWallpaperStore { // 当前壁纸状态
     private(set) var currentItemID: UUID? // 当前素材 ID
     private(set) var currentType: String? // 当前类型（image/video）
 
+    private(set) var playingVideoIDs: Set<UUID> = []
+
+    /// 低功耗预览按所有正在播放的屏幕判定，最近操作的素材可能是一张图片。
+    func updateVideos(_ ids: Set<UUID>) {
+        if ids != playingVideoIDs { playingVideoIDs = ids }
+    }
+
     // setCurrent：设置当前壁纸
     func setCurrent(item: MediaItem) { // 设置当前壁纸
         currentItemID = item.id // 更新 ID

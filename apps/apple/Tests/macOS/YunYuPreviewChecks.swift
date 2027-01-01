@@ -1,9 +1,306 @@
+import AVFoundation
+import CryptoKit
 import SwiftUI
 import SwiftData
 @testable import wallpaper
 
-/// 只读本机样图，在测试目录模拟大量缓存条目，不访问线上接口或正式素材库。
+/// 默认用本机样图和独立测试目录，显式开启联网检查时才拉取在线预览。
 enum YunYuPreviewChecks {
+    /// 核对离线文件优先、预览片隔离、非法地址、快速取消和播完释放，文件只保存在临时目录中。
+    static func playback(root: URL, service: YunYuCatalogService, context: ModelContext) async throws {
+        let bytes = try Data(contentsOf: root.appending(path: "fixture.mov"))
+        let hash = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+        let directory = root.appending(path: "YunYu/" + hash)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let file = directory.appending(path: "sample.mov")
+        try bytes.write(to: file)
+        let asset = YunYuAsset(role: "video", variant: "original", url: file, mimeType: "video/quicktime",
+                               width: 640, height: 360, sizeBytes: Int64(bytes.count), sha256: hash, durationMs: 2000, frameRate: 12)
+        let clip = YunYuAsset(role: "video_preview", variant: "small", url: file, mimeType: "video/mp4",
+                              width: 320, height: 180, sizeBytes: 10, sha256: "preview", durationMs: 1000, frameRate: 12)
+        let detail = YunYuDetail(id: "movie", title: "测试视频", attribution: nil, description: nil, assets: [clip, asset])
+        precondition(detail.versions.count == 1 && detail.videoSource(for: asset)?.id == clip.id)
+        precondition(detail.videoSource(for: clip) == nil)
+        precondition(detail.videoSource(for: asset, original: true)?.id == asset.id)
+        precondition(detail.hoverClip == nil, "指向原片的预览不能自动播放")
+        let remote = YunYuAsset(role: "video_preview", variant: "p720", url: URL(string: "https://example.invalid/clip.mp4")!,
+            mimeType: "video/mp4", width: 1280, height: 720, sizeBytes: 760000, sha256: "small", durationMs: 6000, frameRate: 24)
+        let short = YunYuDetail(id: "short", title: "短片", attribution: nil, description: nil, assets: [asset, remote])
+        precondition(short.hoverClip?.id == remote.id)
+        let legacy = YunYuDetail(id: "legacy", title: "原片", attribution: nil, description: nil, assets: [asset])
+        precondition(legacy.hoverClip == nil && legacy.videoSource(for: asset)?.id == asset.id)
+        let changed = YunYuAsset(role: "video", variant: "original", url: file, mimeType: "video/quicktime",
+                                 width: 640, height: 360, sizeBytes: asset.sizeBytes, sha256: "other", durationMs: nil, frameRate: nil)
+        precondition(detail.videoSource(for: changed) == nil)
+        let preview = YunYuVideoPreview()
+        precondition(preview.player == nil && preview.phase == .idle)
+        preview.play(detail: detail, asset: asset, localFile: nil, service: service)
+        try await waitFor(preview, phase: .failed)
+        precondition(preview.player == nil, "线上清单不能直接打开 file 地址")
+        let item = MediaItem(type: .video, fileURL: file, sizeBytes: asset.sizeBytes)
+        context.insert(item)
+        try context.save()
+        let transfer = YunYuTransfer()
+        await transfer.inspect(asset, service: service, context: context)
+        precondition(transfer.imported && transfer.localFile == file)
+        preview.play(detail: detail, asset: asset, localFile: transfer.localFile, service: service)
+        preview.stop()
+        try await Task.sleep(for: .milliseconds(80))
+        precondition(preview.phase == .idle && preview.player == nil)
+        preview.play(detail: detail, asset: asset, localFile: transfer.localFile, service: service)
+        try await exercise(preview)
+        try await waitFor(preview, phase: .ended)
+        precondition(preview.player == nil)
+        // 复用同一个已校验的临时视频，只有设置操作可触发桌面回调。
+        let work = YunYuWork(id: detail.id, title: detail.title, categoryName: "本地测试",
+                             thumbnailUrl: file, hasImage: false, hasVideo: true)
+        var applied: [UUID] = []
+        for intent in [YunYuTransfer.Intent.save, .apply] {
+            transfer.start(intent)
+            guard let request = transfer.request else { throw YunYuError.unavailable }
+            await transfer.run(request, asset: asset, work: work, service: service,
+                               context: context, directory: root) { applied.append($0.id) }
+            precondition(transfer.failure == nil && transfer.localFile == file)
+            precondition(applied == (intent == .apply ? [item.id] : []))
+        }
+        if !ProcessInfo.processInfo.isLowPowerModeEnabled {
+            let hover = HoverPlayback()
+            let first = UUID(), second = UUID()
+            let before = Task { await hover.run(first, item: item, work: nil, service: nil) }
+            try await Task.sleep(for: .milliseconds(150))
+            precondition(hover.preview.player == nil && hover.owner == first)
+            let after = Task { await hover.run(second, item: item, work: nil, service: nil) }
+            try await waitFor(hover.preview, phase: .playing)
+            hover.stop(first)
+            precondition(hover.owner == second && hover.preview.player?.isMuted == true)
+            hover.stop(second)
+            precondition(hover.owner == nil && hover.preview.player == nil)
+            before.cancel()
+            after.cancel()
+            await before.value
+            await after.value
+        }
+        precondition(item.catalogKey == service.source + "|" + work.id)
+        let copy = MediaItem(type: .image, fileURL: file)
+        try DesktopFavorites.toggle(work, source: service.source, context: context)
+        try DesktopFavorites.link(copy, source: service.source, work: work, context: context)
+        context.insert(copy)
+        try context.save()
+        precondition(item.isFavorite && copy.isFavorite && DesktopFavorites.distinct([item, copy]).count == 1)
+        try DesktopFavorites.set([copy], value: false, context: context)
+        let count = try context.fetchCount(FetchDescriptor<YunYuFavorite>())
+        precondition(!item.isFavorite && !copy.isFavorite && count == 0)
+        try DesktopFavorites.set([copy, item], value: true, context: context)
+        try DesktopFavorites.set([item], value: true, context: context)
+        let restored = try context.fetch(FetchDescriptor<YunYuFavorite>())
+        precondition(item.isFavorite && copy.isFavorite && restored.count == 1)
+        precondition(restored.first?.key == item.catalogKey && restored.first?.work.thumbnailUrl == work.thumbnailUrl)
+        try DesktopFavorites.toggle(work, source: service.source, context: context)
+        precondition(!item.isFavorite && !copy.isFavorite)
+        // 旧记录只有作品键，其他服务器的同名作品不能补齐。再次看到同源作品后修复所有版本。
+        item.catalogMetadata = nil
+        copy.catalogMetadata = nil
+        try DesktopFavorites.set([copy], value: true, context: context)
+        try DesktopFavorites.repair(work, source: "unrelated", context: context)
+        let unrelated = try context.fetchCount(FetchDescriptor<YunYuFavorite>())
+        precondition(unrelated == 0)
+        try DesktopFavorites.repair(work, source: service.source, context: context)
+        let repaired = try context.fetch(FetchDescriptor<YunYuFavorite>())
+        precondition(repaired.count == 1 && repaired.first?.key == copy.catalogKey && item.catalogMetadata != nil)
+        try DesktopFavorites.set([copy], value: false, context: context)
+        context.delete(copy)
+        context.delete(item)
+        try context.save()
+        print("悬停延时与抢占、原片隔离、本机多版本收藏联动通过")
+        print("视频预览片隔离、地址检查、本地复用、首帧、取消、暂停、恢复、结束释放和设置回调通过")
+    }
+
+    /// 检查时间实际推进及暂停后复用同一个播放器，确保整个预览过程静音且不阻止休眠。
+    private static func exercise(_ preview: YunYuVideoPreview) async throws {
+        let start = ContinuousClock.now
+        let host = NSHostingView(rootView: YunYuVideoLayer(preview: preview, fit: .fit).frame(width: 480, height: 270))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 480, height: 270),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.close() }
+        host.layoutSubtreeIfNeeded()
+        try await waitFor(preview, phase: .playing)
+        guard let player = preview.player else { throw YunYuError.unsupported }
+        precondition(player.isMuted && !player.preventsDisplaySleepDuringVideoPlayback)
+        guard let surface = videoSurface(in: host) else { throw YunYuError.unsupported }
+        let deadline = ContinuousClock.now + .seconds(6)
+        while !surface.video.isReadyForDisplay || player.currentTime().seconds <= 0 {
+            guard ContinuousClock.now < deadline, preview.player === player else { throw YunYuError.unavailable }
+            try await Task.sleep(for: .milliseconds(30))
+        }
+        precondition(surface.video.player === player && surface.bounds.width > 0 && surface.bounds.height > 0)
+        print("视频首帧就绪，等待", start.duration(to: .now))
+        preview.togglePause()
+        precondition(preview.phase == .paused && player.rate == 0)
+        if let asset = player.currentItem?.asset as? AVURLAsset, asset.url.isFileURL {
+            precondition(preview.duration > 1)
+            preview.seek(to: 0.75)
+            let seekLimit = ContinuousClock.now + .seconds(3)
+            while abs(player.currentTime().seconds - 0.75) > 0.1 {
+                guard ContinuousClock.now < seekLimit else { throw URLError(.timedOut) }
+                try await Task.sleep(for: .milliseconds(25))
+            }
+            precondition(preview.phase == .paused && player.rate == 0)
+            preview.repeats = true
+            preview.seek(to: preview.duration - 0.25)
+            preview.togglePause()
+            let loopLimit = ContinuousClock.now + .seconds(4)
+            while player.currentTime().seconds > 0.6 || player.currentTime().seconds < 0.05 {
+                guard ContinuousClock.now < loopLimit, preview.player === player else { throw URLError(.timedOut) }
+                try await Task.sleep(for: .milliseconds(25))
+            }
+            precondition(preview.player === player && player.rate > 0)
+            preview.repeats = false
+            return
+        }
+        preview.togglePause()
+        try await waitFor(preview, phase: .playing)
+        precondition(player === preview.player)
+    }
+
+    /// 仅检查本次测试创建的离屏播放器图层，确保有可见尺寸且首帧已经解码。
+    private static func videoSurface(in view: NSView) -> YunYuVideoLayer.Surface? {
+        if let surface = view as? YunYuVideoLayer.Surface { return surface }
+        for child in view.subviews {
+            if let surface = videoSurface(in: child) { return surface }
+        }
+        return nil
+    }
+
+    /// 使用有上限的异步等待，播放失败立即退出，不记录服务端临时地址。
+    private static func waitFor(_ preview: YunYuVideoPreview, phase: YunYuVideoPreview.Phase) async throws {
+        let deadline = ContinuousClock.now + .seconds(100)
+        while preview.phase != phase {
+            if preview.phase == .failed { throw YunYuError.unsupported }
+            if ContinuousClock.now >= deadline { throw URLError(.timedOut) }
+            try await Task.sleep(for: .milliseconds(40))
+        }
+    }
+
+    /// 显式选择联网检查后才分段读取一件真实作品。对照前后库记录，预览不能隐式导入视频。
+    static func onlineVideo(service: YunYuCatalogService, snapshots: GallerySnapshots) async throws {
+        let context = snapshots.container.mainContext
+        let count = try context.fetchCount(FetchDescriptor<MediaItem>())
+        let works = try await service.list().items
+        guard let work = works.first(where: \.hasVideo) else { throw YunYuError.withdrawn }
+        let detail = try await service.detail(for: work)
+        guard let asset = detail.versions.first(where: \.isVideo) else { throw YunYuError.unsupported }
+        let preview = YunYuVideoPreview()
+        defer { preview.stop() }
+        preview.play(detail: detail, asset: asset, localFile: nil, service: service)
+        try await exercise(preview)
+        let player = preview.player
+        preview.stop()
+        precondition(player?.currentItem == nil && preview.player == nil)
+        let after = try context.fetchCount(FetchDescriptor<MediaItem>())
+        precondition(count == after)
+        print("在线动态预览实播、暂停、恢复、无入库和手动停止通过")
+        let page = YunYuDetailView(selection: YunYuPreview(work, in: works), service: service,
+                                   onApply: { _ in preconditionFailure() }, desktop: true, preferVideo: true)
+        try await snapshots.save(page, name: "video-desktop", width: 950, height: 590, dark: true, delay: 3500)
+        let original = YunYuDetailView(selection: YunYuPreview(work, in: works), service: service,
+                                       onApply: { _ in preconditionFailure() }, preferVideo: true)
+        try await snapshots.save(original, name: "video-preview", width: 1040, height: 585, dark: true, delay: 1800)
+        try await snapshots.save(original, name: "video-narrow", width: 400, height: 350, dark: true, delay: 1800)
+    }
+
+
+    /// 由公开接口格式构造隔离缓存，不触发真实网络下载或设置系统壁纸。
+    static func discovery(root: URL, images: [URL], snapshots: GallerySnapshots) async throws {
+        let base = URL(string: "http://127.0.0.1:1")!
+        let disk = YunYuDiskCache(root: root.appending(path: "discovery"))
+        let token = await disk.revision
+        let service = YunYuCatalogService(base: base, cache: disk)
+        var works: [[String: Any]] = []
+        for (index, file) in images.enumerated() {
+            let url = base.appending(component: "today-\(index).png")
+            await disk.store(try Data(contentsOf: file), for: url, revision: token)
+            await disk.store(url.dataRepresentation, for: url.appending(component: "yunyu-poster-url"), revision: token)
+            works.append(["id": "today-\(index)", "title": file.deletingPathExtension().lastPathComponent,
+                          "category_name": "自然风景", "thumbnail_url": url.absoluteString,
+                          "has_image": index != 1, "has_video": index == 1 || index == 2])
+        }
+        var sampleWork = works[0]
+        sampleWork["id"] = "test-only"
+        sampleWork["title"] = "示例图，勿上架"
+        works.insert(sampleWork, at: 2)
+        let empty: [String: Any] = ["items": []]
+        let body: [String: Any] = ["featured": [works[0], works[1]], "latest": ["items": works],
+                                   "categories": empty, "collections": empty]
+        let address = URL(string: "api/v1/home?target=desktop", relativeTo: base)!.absoluteURL
+        await disk.store(try JSONSerialization.data(withJSONObject: body), for: address, revision: token)
+        let home = try await service.home()
+        let calendar = Calendar(identifier: .gregorian)
+        let day = calendar.startOfDay(for: .now)
+        let localMovie = MediaItem(type: .video, fileURL: root.appending(path: "local.mov"))
+        let allVideos = DiscoverySelection.onlineVideos(home, local: [localMovie], source: service.source)
+        precondition(allVideos.count == 2 && allVideos.allSatisfy(\.hasVideo))
+        localMovie.catalogKey = service.source + "|" + allVideos[0].id
+        let remaining = DiscoverySelection.onlineVideos(home, local: [localMovie], source: service.source)
+        precondition(remaining.map(\.id) == [allVideos[1].id])
+        precondition(DiscoverySelection.onlineVideos(home, local: [localMovie], source: "other").count == 2)
+        let interest = YunYuFavorite(work: home.featured[0], source: service.source)
+        let personalized = DiscoverySelection.recommendations(home, items: [], favorites: [interest],
+                                                             source: service.source, hour: 19)
+        precondition(!personalized.isEmpty && !personalized.contains { $0.id == interest.slug || $0.id == "test-only" })
+        precondition(DiscoverySelection.recommendations(home, items: [], favorites: [interest],
+                                                       source: "other", hour: 9).first?.categoryName == "自然风景")
+        precondition(DiscoverySelection.atmosphere(6).contains("雾") && DiscoverySelection.atmosphere(23).contains("月"))
+        let choices = DiscoverySelection.daily(home, day: day, calendar: calendar)
+        let tomorrow = DiscoverySelection.daily(home, day: calendar.date(byAdding: .day, value: 1, to: day)!, calendar: calendar)
+        precondition(choices.count == 6 && Set(choices.map(\.id)).count == 6)
+        precondition(!choices.contains { $0.id == "test-only" })
+        precondition(choices[1].id == tomorrow[0].id)
+        precondition(Set(choices.prefix(2).map(\.id)) == Set(home.featured.map(\.id)))
+        precondition(choices.map(\.id) == DiscoverySelection.daily(home, day: day.addingTimeInterval(600), calendar: calendar).map(\.id))
+        precondition(DiscoverySelection.selected(in: choices, id: nil, local: true, offline: false) == nil)
+        precondition(DiscoverySelection.selected(in: choices, id: nil, local: false, offline: true) == nil)
+        precondition(DiscoverySelection.selected(in: choices, id: choices[2].id, local: false, offline: false)?.id == choices[2].id)
+        let a = DesktopSummary(id: "a", name: "内建显示屏", resolution: "1920 × 1080", itemID: UUID())
+        let b = DesktopSummary(id: "b", name: "外接显示器", resolution: "2560 × 1440", itemID: UUID())
+        precondition(DiscoverySelection.current([a, b], target: "all") == nil)
+        precondition(DiscoverySelection.current([a, b], target: "a") == a.itemID)
+        precondition(DiscoverySelection.current([a, b], target: "offline") == nil)
+        let target = YunYuDisplayTarget()
+        let request = DiscoveryDownload(work: choices[0], target: target)
+        request.transfer.cancel()
+        try await request.run(service: service, context: snapshots.container.mainContext, target: target) { _ in
+            preconditionFailure("取消的下载不能应用壁纸")
+        }
+        let sample = try checkSample(root: root, snapshots: snapshots)
+        let page = DiscoverView(service: service, target: target, displays: [a, b], items: [sample], busy: false,
+                                onImport: {}, onBrowse: { _, _ in }, onApply: { _ in preconditionFailure() },
+                                onPreview: { _ in })
+        try await snapshots.save(page, name: "daily", width: 1200, height: 760, dark: false)
+        try await snapshots.save(page, name: "daily-narrow", width: 510, height: 410, dark: true)
+        print("每日精选去重与跨日、断网回退、目标屏幕、取消和内置壁纸按需入库通过")
+    }
+
+    /// 将内置样图只保存在测试目录，验证重复提交不会复制第二份或覆盖同名用户文件。
+    private static func checkSample(root: URL, snapshots: GallerySnapshots) throws -> MediaItem {
+        guard let sample = DiscoverySample.preview() else { throw CocoaError(.fileNoSuchFile) }
+        let context = snapshots.container.mainContext
+        let path = root.appending(path: "sample")
+        try FileManager.default.createDirectory(at: path, withIntermediateDirectories: true)
+        let conflict = path.appending(component: DiscoverySample.title + ".jpg")
+        try Data([42]).write(to: conflict)
+        precondition(sample.modelContext == nil && sample.discoveryTitle == DiscoverySample.title)
+        try DiscoverySample.retain(sample, in: context, directory: path)
+        let saved = sample.fileURL
+        try DiscoverySample.retain(sample, in: context, directory: path)
+        let original = try Data(contentsOf: conflict)
+        precondition(saved == sample.fileURL && original == Data([42]) && sample.modelContext != nil)
+        let other = MediaItem(type: .image, fileURL: path.appending(component: "夏日-3840x2160-循环.png"))
+        precondition(other.discoveryTitle == "夏日")
+        return sample
+    }
+
     /// 用两页混合目录验证视频跨页查找、双版本筛选、预览顺序以及窄窗布局。
     static func media(root: URL, images: [URL], snapshots: GallerySnapshots) async throws {
         let base = URL(string: "http://127.0.0.1:1")!
@@ -167,9 +464,9 @@ enum YunYuPreviewChecks {
         for item in local { context.insert(item) }
         try context.save()
         CurrentWallpaperStore.shared.setCurrent(item: local[0])
-        try await snapshots.save(ContentView(), name: "discover-samples", width: 1200, height: 760, dark: false)
+        try await snapshots.save(ContentView(service: service), name: "discover-samples", width: 1200, height: 760, dark: false)
         CurrentWallpaperStore.shared.setCurrent(item: local[3])
-        try await snapshots.save(ContentView(), name: "discover-samples-dark", width: 1200, height: 760, dark: true)
+        try await snapshots.save(ContentView(service: service), name: "discover-samples-dark", width: 1200, height: 760, dark: true)
         let selection = GalleryPreview(item: local[0], in: local, desktop: true)!
         let viewer = MediaDetailView(selection: selection, target: YunYuDisplayTarget(), isSettingWallpaper: .constant(false),
                                      onApply: { _ in preconditionFailure() })

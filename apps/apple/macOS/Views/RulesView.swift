@@ -386,3 +386,61 @@ extension RuleDetailView {
         )
     }
 }
+
+/// 菜单栏和自动切换页面共用同一个暂停开关，跨午夜后自动恢复显示。
+struct RotationHoldToggle: View {
+    @AppStorage(RotationOptions.hold) private var heldAt = 0.0
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 60)) { tick in
+            Toggle(isOn: Binding(get: {
+                heldAt > 0 && Calendar.current.isDate(Date(timeIntervalSince1970: heldAt), inSameDayAs: tick.date)
+            }, set: { RuleScheduler.shared.holdToday($0) })) {
+                Label("今天不再自动更换", systemImage: "pause.circle")
+            }
+        }
+    }
+}
+
+/// 常用方案直接选择，已有规则与权重配置保留在高级设置内。
+struct RotationSettings<Advanced: View>: View {
+    @ViewBuilder let advanced: () -> Advanced
+    @State private var expanded = false
+    @AppStorage(RotationOptions.morning) private var morning = false
+    @AppStorage(RotationOptions.login) private var login = false
+    @AppStorage(RotationOptions.week) private var week = false
+    @AppStorage("autoLaunchEnabled") private var autoLaunch = false
+    @Query(filter: #Predicate<MediaItem> { $0.isFavorite }) private var favorites: [MediaItem]
+    @Query(filter: #Predicate<Rule> { $0.enabled }) private var active: [Rule]
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Picker("自动切换", selection: $expanded) {
+                Text("快捷方案").tag(false)
+                Text(active.isEmpty ? "高级规则" : "高级规则 · \(active.count)").tag(true)
+            }
+            .pickerStyle(.segmented).labelsHidden().frame(width: 258).padding(.top, 18)
+            if expanded {
+                advanced()
+            } else {
+                Form {
+                    Section("自动切换") {
+                        Toggle(isOn: $morning) { Label("每天早晨从收藏中换一张", systemImage: "sunrise") }
+                        LabeledContent("08:00 – 12:00", value: "本地收藏 \(favorites.count) 张")
+                            .font(.callout).foregroundStyle(.secondary)
+                        Toggle(isOn: $login) { Label("登录 Mac 时随机更换", systemImage: "shuffle") }
+                        if login && !autoLaunch {
+                            SettingsLink { Label("在通用设置中开启「登录时打开」", systemImage: "gear") }
+                        }
+                    }
+                    Section("所有自动切换") {
+                        Toggle(isOn: $week) { Label("一周内尽量不重复", systemImage: "calendar") }
+                        RotationHoldToggle()
+                    }
+                }
+                .formStyle(.grouped).toggleStyle(.switch).frame(maxWidth: 640)
+                .onAppear { autoLaunch = AutoLaunchService.isEnabled() }
+            }
+        }
+    }
+}

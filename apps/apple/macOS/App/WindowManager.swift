@@ -6,6 +6,9 @@ enum WindowManager {
     static let mainSceneID = "main"
     static let diagnosticsTitle = "监控与诊断"
     private static weak var registeredWindow: NSWindow?
+    private static weak var closedWindow: NSWindow?
+    private static var closedAt: ContinuousClock.Instant?
+    private static var opening: Task<Void, Never>?
     private static var openMainScene: (() -> Void)?
     private static var pendingPresentation = false
     private static var isOpeningScene = false
@@ -23,6 +26,12 @@ enum WindowManager {
 
     // registerMainWindow：只注册主场景真正关联的 NSWindow，避免将图片预览或围巾当成主窗口。
     static func registerMainWindow(_ window: NSWindow) {
+        // 关闭之前排队的桥接回调可能迟到。SwiftUI 复用旧实例时，等它再次可见再注册。
+        if closedWindow === window && !window.isVisible && !window.isMiniaturized { return }
+        closedWindow = nil
+        closedAt = nil
+        opening?.cancel()
+        opening = nil
         registeredWindow = window
         isOpeningScene = false
         if pendingPresentation {
@@ -42,6 +51,7 @@ enum WindowManager {
     @discardableResult
     static func showMainWindow() -> Bool {
         pendingPresentation = true
+        if isOpeningScene { return true }
         if let window = mainWindow() {
             pendingPresentation = false
             present(window)
@@ -58,6 +68,10 @@ enum WindowManager {
     // mainWindowDidClose：窗口关闭后不再复用失效实例，下次通过 SwiftUI 重新打开。
     static func mainWindowDidClose(_ window: NSWindow) {
         guard registeredWindow === window else { return }
+        closedWindow = window
+        closedAt = .now
+        opening?.cancel()
+        opening = nil
         registeredWindow = nil
         pendingPresentation = false
         isOpeningScene = false
@@ -68,8 +82,28 @@ enum WindowManager {
     private static func requestScene() {
         guard !isOpeningScene, let openMainScene else { return }
         isOpeningScene = true
-        LogCenter.log("[窗口] 请求打开主场景")
-        openMainScene()
+        guard let closedAt else {
+            LogCenter.log("[窗口] 请求打开主场景")
+            openMainScene()
+            return
+        }
+        // 快速重开时，SwiftUI 可能复用已有场景但没有把它带回前台。仅恢复该场景明确注册过的窗口。
+        opening = Task { @MainActor in
+            do {
+                try await Task.sleep(until: closedAt.advanced(by: .milliseconds(300)), clock: .continuous)
+                guard !Task.isCancelled, pendingPresentation, mainWindow() == nil else { return }
+                LogCenter.log("[窗口] 重新打开主场景")
+                openMainScene()
+                try await Task.sleep(for: .milliseconds(350))
+                guard pendingPresentation, mainWindow() == nil else { return }
+                isOpeningScene = false
+                if let window = closedWindow, window.identifier?.rawValue == mainSceneID,
+                   window.contentView != nil, NSApp.windows.contains(where: { $0 === window }) {
+                    present(window)
+                    if window.isVisible { registerMainWindow(window) }
+                }
+            } catch { return }
+        }
     }
 
     // present：先取消应用隐藏和窗口最小化，再置前；显示器移除后恢复屏幕外的窗口位置。

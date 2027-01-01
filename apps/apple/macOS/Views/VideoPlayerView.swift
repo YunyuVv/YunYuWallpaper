@@ -13,7 +13,7 @@ struct VideoPlayerView: View {
     @State private var inViewport = false
 
     var body: some View {
-        let usingWallpaper = CurrentWallpaperStore.shared.currentItemID == item.id
+        let usingWallpaper = CurrentWallpaperStore.shared.playingVideoIDs.contains(item.id)
         ZStack {
             if reducePower && usingWallpaper && !requested {
                 MediaThumbnailView(item: item)

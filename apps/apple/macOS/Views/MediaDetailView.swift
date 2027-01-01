@@ -6,6 +6,7 @@ import SwiftData
 
 // MediaDetailView：一个预览窗口连续浏览整个分区，切换素材只替换媒体内容。
 struct MediaDetailView: View {
+    @Environment(\.activeWallpaperURL) private var activeURL
     let selection: GalleryPreview
     let target: YunYuDisplayTarget
     @Binding var isSettingWallpaper: Bool
@@ -18,6 +19,7 @@ struct MediaDetailView: View {
     @State private var desktopOverride: Bool?
     private var desktop: Bool { desktopOverride ?? selection.startsOnDesktop }
     @State private var showInfo = false
+    @State private var favoriteFailed = false
     @State private var controls = true
     @State private var hideTask: Task<Void, Never>?
     @State private var idleDeadline = ContinuousClock.now
@@ -59,6 +61,7 @@ struct MediaDetailView: View {
             if case .active(let point) = phase { reveal(at: point) }
         }
         .onAppear { target.refresh(); reveal() }
+        .alert("无法保存收藏", isPresented: $favoriteFailed) { Button("好", role: .cancel) {} }
         .onDisappear { hideTask?.cancel(); hideTask = nil }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
             target.refresh()
@@ -122,13 +125,15 @@ struct MediaDetailView: View {
             iconButton("只看壁纸", "viewfinder", action: toggleControls)
                 .keyboardShortcut(.space, modifiers: []).disabled(voiceOver || showInfo)
             iconButton(item.isFavorite ? "取消收藏" : "收藏", item.isFavorite ? "heart.fill" : "heart") {
-                item.isFavorite.toggle()
-                try? context.save()
+                do { try DiscoverySample.toggleFavorite(item, in: context) }
+                catch { favoriteFailed = true }
             }
-            iconButton("信息与编辑", "info.circle") { showInfo.toggle() }
-                .popover(isPresented: $showInfo, arrowEdge: .bottom) {
-                    MediaInspector(item: item).foregroundStyle(.primary)
-                }
+            if item.fileURL != DiscoverySample.url {
+                iconButton("信息与编辑", "info.circle") { showInfo.toggle() }
+                    .popover(isPresented: $showInfo, arrowEdge: .bottom) {
+                        MediaInspector(item: item).foregroundStyle(.primary)
+                    }
+            }
         }
         .padding(18)
         .background(LinearGradient(colors: [.black.opacity(0.54), .clear], startPoint: .top, endPoint: .bottom))
@@ -137,8 +142,8 @@ struct MediaDetailView: View {
     private var bottomBar: some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(item.fileURL.deletingPathExtension().lastPathComponent)
-                    .font(.title2.weight(.semibold)).lineLimit(1).truncationMode(.middle)
+                Text(item.discoveryTitle)
+                    .font(.custom("Songti SC Bold", size: 22)).lineLimit(1).truncationMode(.middle)
                 HStack(spacing: 10) {
                     Text(item.type == .video ? "动态壁纸" : "图片")
                     if let width = item.width, let height = item.height {
@@ -149,14 +154,15 @@ struct MediaDetailView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             WallpaperDisplayControls(target: target, desktop: mode, video: item.type == .video)
                 .disabled(isSettingWallpaper)
+            let current = activeURL == item.fileURL
             Button {
                 onApply(item)
             } label: {
-                Text(isSettingWallpaper ? "设置中…" : "设为壁纸")
+                Text(current ? "✓ 使用中" : isSettingWallpaper ? "设置中…" : "设为壁纸")
                     .font(.headline).padding(.horizontal, 17).frame(height: 34)
                     .foregroundStyle(.black).background(.white, in: Capsule())
             }
-            .buttonStyle(.plain).disabled(isSettingWallpaper || target.screen == nil)
+            .buttonStyle(.plain).disabled(isSettingWallpaper || target.screen == nil || current)
         }
         .environment(\.colorScheme, .dark)
         .padding(22).padding(.top, 36)

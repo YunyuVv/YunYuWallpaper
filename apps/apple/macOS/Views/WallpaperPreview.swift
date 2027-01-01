@@ -18,6 +18,11 @@ final class YunYuDisplayTarget {
         screenID == "all" ? NSScreen.main : screens.first { ScreenHelper.screenIdentifier($0) == screenID }
     }
 
+    /// 下载中的目标按物理屏幕标识核对，分辨率相同的显示器也不能互相替代。
+    var selectedIDs: Set<String> {
+        Set(screens.map { ScreenHelper.screenIdentifier($0) }.filter { screenID == "all" || $0 == screenID })
+    }
+
     /// 与桌面合成器使用相同的像素口径，避免直接用 Retina 的逻辑点数选图。
     var pixelSizes: [CGSize] {
         screens.compactMap { screen in
@@ -31,10 +36,11 @@ final class YunYuDisplayTarget {
 /// 本地和在线详情共用的原图、桌面切换控件。
 struct WallpaperPreviewMode: View {
     @Binding var desktop: Bool
+    var video = false
 
     var body: some View {
         Picker("预览模式", selection: $desktop) {
-            Text("原图").tag(false)
+            Text(video ? "视频" : "原图").tag(false)
             Text("桌面").tag(true)
         }
         .labelsHidden().pickerStyle(.segmented).fixedSize()

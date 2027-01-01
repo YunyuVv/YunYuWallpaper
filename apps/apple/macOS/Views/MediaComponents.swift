@@ -41,6 +41,7 @@ struct MediaCard: View {
                 .overlay {
                     ZStack {
                         MediaThumbnailView(item: item)
+                        if isHovering && item.type == .video { WallpaperHoverVideo(item: item).id(item.id) }
                         if isGalleryStyle && (isHovering || isKeyboardFocused) {
                             galleryOverlay.transition(.opacity)
                         }
@@ -48,7 +49,7 @@ struct MediaCard: View {
                 }
                 .overlay(alignment: .topLeading) {
                     if item.type == .video && !isHovering && !isKeyboardFocused {
-                        Label("视频", systemImage: "play.fill")
+                        Label(videoDuration ?? "视频", systemImage: "play.fill")
                             .font(.caption2).padding(.horizontal, 7).padding(.vertical, 4)
                             .background(.black.opacity(0.5), in: .capsule)
                             .foregroundStyle(.white).padding(8)
@@ -60,16 +61,23 @@ struct MediaCard: View {
                 .clipShape(.rect(cornerRadius: 10))
                 .overlay {
                     RoundedRectangle(cornerRadius: 10)
-                        .stroke(isSelected || isKeyboardFocused ? ThemeColor.color(from: themeColorHex) : Color.primary.opacity(0.07), lineWidth: isSelected || isKeyboardFocused ? 2 : 1)
+                        .stroke(isSelected || isKeyboardFocused ? ThemeColor.color(from: themeColorHex) : Color.clear, lineWidth: isSelected || isKeyboardFocused ? 2 : 1)
                 }
                 .contentShape(.rect(cornerRadius: 10))
                 .onHover { hovering in
                     withAnimation(.easeInOut(duration: 0.16)) { isHovering = hovering }
                 }
             if !isGalleryStyle {
-                Text(item.fileURL.lastPathComponent).font(.caption).lineLimit(1).foregroundStyle(.primary)
+                Text(item.discoveryTitle).font(.caption).lineLimit(1).foregroundStyle(.primary)
             }
         }
+    }
+
+    /// 卡片只使用导入时保存的时长，悬停和滚动不触发新的媒体解码。
+    private var videoDuration: String? {
+        guard let seconds = item.duration, seconds > 0, seconds < Double(Int.max) else { return nil }
+        let total = max(1, Int(seconds.rounded()))
+        return String(format: "%ld:%02ld", total / 60, total % 60)
     }
 
     // activeBadge：使用中状态保持小角标，避免抢占图片的主要视觉区域。
@@ -89,19 +97,24 @@ struct MediaCard: View {
         VStack {
             Spacer(minLength: 0)
             VStack(alignment: .leading, spacing: 8) {
-                Text(item.fileURL.lastPathComponent)
+                Text(item.discoveryTitle)
                     .font(.subheadline.weight(.medium)).lineLimit(1).foregroundStyle(.white)
                 HStack(spacing: 8) {
-                    Label(item.type == .video ? "视频" : "图片", systemImage: item.type == .video ? "film" : "photo")
-                    if item.isFavorite { Label("已收藏", systemImage: "heart.fill") }
+                    if let w = item.width, let h = item.height, w.isFinite, h.isFinite, min(w, h) > 0 {
+                        Text(String(format: "%.0f × %.0f", w, h))
+                    } else {
+                        Text(item.type == .video ? "视频" : "图片")
+                    }
+                    if item.type == .video, let videoDuration { Text(videoDuration) }
                 }
-                .font(.caption).foregroundStyle(.white.opacity(0.9))
+                .font(.caption.monospacedDigit()).lineLimit(1).foregroundStyle(.white.opacity(0.9))
                 HStack(spacing: 8) {
                     if let onApply {
-                        Button("设为壁纸", action: onApply).buttonStyle(.borderedProminent).controlSize(.small)
+                        Button("设为壁纸", action: onApply).buttonStyle(.borderedProminent).controlSize(.small).lineLimit(1)
                     }
                     if let onShowDetail {
-                        Button("详情") { onShowDetail(item) }.buttonStyle(.bordered).controlSize(.small)
+                        Button("详情", systemImage: "arrow.up.left.and.arrow.down.right") { onShowDetail(item) }
+                            .labelStyle(.iconOnly).buttonStyle(.bordered).controlSize(.small).help("大图预览")
                     }
                     if let onToggleFavorite {
                         Button(action: onToggleFavorite) {
@@ -114,7 +127,7 @@ struct MediaCard: View {
                     }
                 }
             }
-            .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+            .padding(9).frame(maxWidth: .infinity, alignment: .leading)
             .background(LinearGradient(colors: [.black.opacity(0.78), .black.opacity(0.46), .clear], startPoint: .bottom, endPoint: .top))
         }
     }

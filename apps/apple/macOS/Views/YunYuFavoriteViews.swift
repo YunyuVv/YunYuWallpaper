@@ -9,16 +9,19 @@ struct YunYuFavoriteButton: View {
     var hovered = false
     @Environment(\.modelContext) private var context
     @Environment(\.yunYuFavoriteKeys) private var keys
+    @Environment(\.linkedFavoriteKeys) private var linked
     @FocusState private var focused: Bool
     @State private var failed = false
 
     var body: some View {
-        let saved = keys.contains(service.source + "|" + work.id)
+        let key = service.source + "|" + work.id
+        let saved = keys.contains(key) || linked.contains(key)
+        let missing = linked.contains(key) && !keys.contains(key)
         let visible = !onImage || saved || hovered || focused
-        let title = saved ? "取消在线收藏" : "在线收藏"
+        let title = saved ? "取消收藏" : "收藏"
         Button {
             do {
-                try YunYuFavorite.toggle(work, source: service.source, context: context)
+                try DesktopFavorites.toggle(work, source: service.source, context: context)
             } catch {
                 failed = true
                 LogCenter.log("[云屿图库] 保存收藏失败", level: .error)
@@ -36,6 +39,11 @@ struct YunYuFavoriteButton: View {
         .help(title)
         .accessibilityLabel(title + "，" + work.title)
         .opacity(visible ? 1 : 0)
+        .task(id: missing ? key : nil) {
+            guard missing else { return }
+            do { try DesktopFavorites.repair(work, source: service.source, context: context) }
+            catch { LogCenter.log("[云屿图库] 补齐本机收藏失败", level: .warning) }
+        }
         .alert("无法保存收藏", isPresented: $failed) { Button("好", role: .cancel) {} }
     }
 }
@@ -48,6 +56,10 @@ struct YunYuWorkTile: View {
     let open: (YunYuWork) -> Void
     @FocusState private var focused: Bool
     @State private var hovered = false
+    @Environment(\.browserPage) private var page
+
+    @Environment(\.quickWallpaper) private var quick
+    @Environment(\.preferDynamic) private var preferVideo
 
     /// 只在底边加渐变衬托文字，优先为作品名留出空间。
     private var caption: some View {
@@ -65,8 +77,14 @@ struct YunYuWorkTile: View {
     }
 
     var body: some View {
-        Button { open(work) } label: {
+        Button {
+            if let page { page.highlighted = "work:" + work.id; focused = true }
+            else { open(work) }
+        } label: {
             YunYuArtwork(url: work.thumbnailUrl, service: service)
+                .overlay {
+                    if hovered && work.hasVideo { WallpaperHoverVideo(work: work, service: service).id(work.id) }
+                }
                 .overlay(alignment: .bottomLeading) {
                     if galleryStyle {
                         HStack(spacing: 6) {
@@ -97,11 +115,35 @@ struct YunYuWorkTile: View {
         .buttonStyle(.plain)
         .accessibilityLabel(work.title + "，" + work.categoryName + "，" + work.mediaLabel)
         .help(work.title)
-        .focused($focused)
+        .modifier(OnlineCardActions(work: work, service: service, open: open, focused: $focused))
         .overlay(alignment: .topTrailing) {
-            YunYuFavoriteButton(work: work, service: service, onImage: true, hovered: hovered || focused).padding(9)
+            HStack(spacing: 6) {
+                if hovered || focused {
+                    if let quick {
+                        let title = preferVideo || !work.hasImage ? "下载并设置动态壁纸" : "下载并设为壁纸"
+                        Button {
+                            quick.apply(work, preferVideo)
+                        } label: {
+                            Image(systemName: "desktopcomputer")
+                                .font(.system(size: 13, weight: .medium)).foregroundStyle(.white)
+                                .frame(width: 31, height: 31).background(.black.opacity(0.46), in: .circle)
+                        }
+                        .buttonStyle(.plain).help(title).accessibilityLabel(title)
+                    }
+                    Button {
+                        open(work)
+                    } label: {
+                        Image(systemName: "arrow.up.left.and.arrow.down.right")
+                            .font(.system(size: 13, weight: .medium)).foregroundStyle(.white)
+                            .frame(width: 31, height: 31).background(.black.opacity(0.46), in: .circle)
+                    }
+                    .buttonStyle(.plain).help("大图预览").accessibilityLabel("大图预览")
+                }
+                YunYuFavoriteButton(work: work, service: service, onImage: true, hovered: hovered || focused)
+            }.padding(9)
         }
         .onHover { hovered = $0 }
+        .id("work:" + work.id)
     }
 }
 
@@ -110,10 +152,15 @@ struct YunYuFavoriteRow: View {
     let work: YunYuWork
     let service: YunYuCatalogService
     let open: (YunYuWork) -> Void
+    @Environment(\.browserPage) private var page
+    @FocusState private var focused: Bool
 
     var body: some View {
         HStack {
-            Button { open(work) } label: {
+            Button {
+                if let page { page.highlighted = "work:" + work.id; focused = true }
+                else { open(work) }
+            } label: {
                 HStack(spacing: 12) {
                     YunYuArtwork(url: work.thumbnailUrl, service: service).frame(width: 94)
                     VStack(alignment: .leading, spacing: 5) {
@@ -123,7 +170,56 @@ struct YunYuFavoriteRow: View {
                     Spacer()
                 }.contentShape(.rect)
             }.buttonStyle(.plain)
+                .modifier(OnlineCardActions(work: work, service: service, open: open, focused: $focused))
             YunYuFavoriteButton(work: work, service: service)
         }.padding(.vertical, 5)
+    }
+}
+
+/// 在线行与卡片共用预览、直接设置、键盘焦点和收藏操作，爱心按钮本身不触发打开。
+private struct OnlineCardActions: ViewModifier {
+    let work: YunYuWork
+    let service: YunYuCatalogService
+    let open: (YunYuWork) -> Void
+    let focused: FocusState<Bool>.Binding
+    @Environment(\.browserPage) private var page
+    @Environment(\.quickWallpaper) private var quick
+    @Environment(\.preferDynamic) private var video
+    @Environment(\.modelContext) private var context
+    @Environment(\.yunYuFavoriteKeys) private var keys
+    @Environment(\.linkedFavoriteKeys) private var linked
+    @State private var failed = false
+
+    /// 双击只预览，设置桌面始终需要用户明确选择。
+    func body(content: Content) -> some View {
+        let id = "work:" + work.id
+        let key = service.source + "|" + work.id
+        content
+            .focusable().focused(focused).focusEffectDisabled()
+            .onChange(of: page?.keyboardTarget, initial: true) {
+                if page?.keyboardTarget == id { focused.wrappedValue = true }
+            }
+            .overlay {
+                if page?.highlighted == id || focused.wrappedValue {
+                    RoundedRectangle(cornerRadius: 12).strokeBorder(.tint, lineWidth: 2).allowsHitTesting(false)
+                }
+            }
+            .onKeyPress(.space) { open(work); return .handled }
+            .onKeyPress(.return) { open(work); return .handled }
+            .simultaneousGesture(TapGesture(count: 2).onEnded { open(work) })
+            .accessibilityAction(named: "大图预览") { open(work) }
+            .contextMenu {
+                Button("大图预览") { open(work) }
+                if let quick {
+                    Button(video || !work.hasImage ? "下载并设置动态壁纸" : "下载并设为壁纸") {
+                        quick.apply(work, video)
+                    }
+                }
+                Button(keys.contains(key) || linked.contains(key) ? "取消收藏" : "收藏") {
+                    do { try DesktopFavorites.toggle(work, source: service.source, context: context) }
+                    catch { failed = true }
+                }
+            }
+            .alert("无法保存收藏", isPresented: $failed) { Button("好", role: .cancel) {} }
     }
 }

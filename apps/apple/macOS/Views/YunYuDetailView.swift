@@ -6,6 +6,7 @@ import SwiftUI
 struct YunYuDetailView: View {
     @State private var preview: YunYuPreview
     @State private var clean = false
+    @Environment(\.hoverPlayback) private var hover
     @State private var desktop: Bool
     let service: YunYuCatalogService
     let onApply: (MediaItem) -> Void
@@ -32,7 +33,7 @@ struct YunYuDetailView: View {
         .frame(minWidth: 400, idealWidth: 1040, minHeight: 330, idealHeight: 585)
         .presentationSizing(.fitted)
         .preferredColorScheme(.dark)
-        .onAppear { target.refresh() }
+        .onAppear { hover?.stop(); target.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
             target.refresh()
         }
@@ -53,6 +54,7 @@ private struct YunYuDetailPage: View {
     let move: (Int, Bool) -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query private var favorites: [YunYuFavorite]
     @State private var detail: YunYuDetail?
@@ -60,6 +62,8 @@ private struct YunYuDetailPage: View {
     @State private var retry = 0
     @State private var recommendedID = ""
     @State private var transfer = YunYuTransfer()
+    @State private var video = YunYuVideoPreview()
+    @Environment(\.activeWallpaperURL) private var activeURL
     @State private var failure: String?
     @State private var image: NSImage?
     @State private var imageURL: URL?
@@ -87,11 +91,18 @@ private struct YunYuDetailPage: View {
         ZStack {
             Color(white: 0.045)
                 .overlay {
-                    if let image {
+                    if image != nil || video.player != nil {
                         WallpaperPreviewStage(desktop: desktop, screen: target.screen, insets: margins) { size in
-                            let original = selected.map { CGSize(width: $0.width, height: $0.height) } ?? image.size
-                            WallpaperPreviewImage(image: image, original: original,
-                                mode: desktop ? target.fitMode : .fit, screenSize: size)
+                            let mode: FitMode = desktop ? target.fitMode : .fit
+                            if let image {
+                                let original = selected.map { CGSize(width: $0.width, height: $0.height) } ?? image.size
+                                WallpaperPreviewImage(image: image, original: original, mode: mode, screenSize: size)
+                            }
+                            if video.player != nil {
+                                YunYuVideoLayer(preview: video, fit: mode)
+                                    .opacity(video.started ? 1 : 0)
+                                    .allowsHitTesting(false)
+                            }
                         }
                     } else if failure == nil && !imageFailed {
                         ProgressView()
@@ -120,14 +131,25 @@ private struct YunYuDetailPage: View {
         .task(id: retry) { await loadDetail() }
         .task(id: ImageRequest(url: artwork, retry: imageRetry)) { await loadArtwork() }
         .task(id: ready) { await warmNeighbor() }
-        .onChange(of: target.pixelSizes) { updateRecommendation() }
+        .onChange(of: target.pixelSizes) { targetChanged() }
+        .onChange(of: target.selectedIDs) { targetChanged() }
+        .onChange(of: target.screenID) { targetChanged() }
         .onChange(of: target.fitMode) { updateRecommendation() }
         .onChange(of: busy) { if !busy { updateRecommendation() } }
-        .onDisappear { transfer.cancel() }
+        .onChange(of: scenePhase) { if scenePhase != .active { video.stop() } }
+        .onDisappear { video.stop(); transfer.cancel() }
+    }
+
+    /// 拔出或切换显示器时，未完成的设置不得落到新的屏幕组合上。单独保存不受影响。
+    private func targetChanged() {
+        if transfer.request?.intent == .apply { transfer.cancel() }
+        updateRecommendation()
     }
 
     /// 用户主动隐藏界面后保留方向键、空格和退出键，传输与错误始终显示。
-    private var canHide: Bool { !busy && failure == nil && !imageFailed && transfer.failure == nil }
+    private var canHide: Bool {
+        !busy && failure == nil && !imageFailed && transfer.failure == nil && video.phase != .failed && video.phase != .loading
+    }
     private var hidden: Bool { clean && canHide }
 
     /// 通过点击画面或空格切换纯图模式，遵守减少动态效果设置。
@@ -160,15 +182,19 @@ private struct YunYuDetailPage: View {
     /// 固定顶部导航位置，关闭时先撤销当前作品的下载和桌面应用意图。
     private var toolbar: some View {
         HStack(spacing: 12) {
-            control("关闭", symbol: "xmark") { transfer.cancel(); dismiss() }
+            control("关闭", symbol: "xmark") { video.stop(); transfer.cancel(); dismiss() }
                 .keyboardShortcut(.cancelAction)
             if preview.works.count > 1 {
-                Text("\(preview.index + 1) / \(preview.works.count)")
-                    .font(.callout.monospacedDigit()).shadow(radius: 3).lineLimit(1)
-                    .layoutPriority(-1)
+                ViewThatFits(in: .horizontal) {
+                    Text("\(preview.index + 1) / \(preview.works.count)").fixedSize()
+                    Text("\(preview.index + 1)/\(preview.works.count)").font(.caption).fixedSize()
+                    Color.clear.frame(width: 0, height: 0)
+                }
+                .font(.callout.monospacedDigit()).shadow(radius: 3).lineLimit(1)
+                .layoutPriority(-1)
             }
             Spacer()
-            WallpaperPreviewMode(desktop: $desktop).disabled(hidden)
+            WallpaperPreviewMode(desktop: $desktop, video: selected?.isVideo == true).disabled(hidden)
             WallpaperDisplayControls(target: target, desktop: $desktop, video: selected?.isVideo == true)
                 .disabled(hidden || busy)
             YunYuFavoriteButton(work: work, service: service, onImage: true, hovered: true)
@@ -185,9 +211,31 @@ private struct YunYuDetailPage: View {
     /// 文字只占底部渐变区域，窄窗口缩短说明并保留来源与操作。
     private var caption: some View {
         VStack(alignment: .leading, spacing: 9) {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text(detail?.title ?? work.title).font(.custom("Songti SC Bold", fixedSize: 26)).lineLimit(1)
-                Text(work.categoryName).font(.callout).opacity(0.85).lineLimit(1)
+            if let detail, let selected, selected.isVideo {
+                if video.started && video.duration > 0 {
+                    YunYuVideoTimeline(preview: video)
+                }
+                HStack(spacing: 12) {
+                    YunYuVideoControls(preview: video) {
+                        video.play(detail: detail, asset: selected, localFile: transfer.localFile, service: service)
+                    }.disabled(busy || transfer.inspecting)
+                    if !transfer.imported, detail.videoSource(for: selected)?.role == "video_preview" {
+                        Button("播放完整视频", systemImage: "play.rectangle") {
+                            video.stop()
+                            video.play(detail: detail, asset: selected, localFile: nil, service: service, original: true)
+                        }
+                        .labelStyle(.iconOnly).help("播放完整视频").disabled(busy || transfer.inspecting)
+                    }
+                    VStack(alignment: .leading, spacing: 3) {
+                        title
+                        Text(videoInfo(selected)).font(.callout.monospacedDigit()).lineLimit(1).opacity(0.9)
+                    }
+                }
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    title
+                    Text(work.categoryName).font(.callout).opacity(0.85).lineLimit(1)
+                }
             }
             if let text = detail?.description, !text.isEmpty { Text(text).lineLimit(2) }
             if let attribution = detail?.attribution, !attribution.isEmpty {
@@ -211,6 +259,26 @@ private struct YunYuDetailPage: View {
         .background(LinearGradient(colors: [.clear, .black.opacity(0.56), .black.opacity(0.84)],
                                    startPoint: .top, endPoint: .bottom))
         .opacity(hidden ? 0 : 1).allowsHitTesting(!hidden)
+    }
+
+    private var title: some View {
+        Text(detail?.title ?? work.title).font(.custom("Songti SC Bold", fixedSize: 26)).lineLimit(1)
+    }
+
+    /// 时长和帧率来自当前成品的清单，不为展示参数提前加载视频。
+    private func videoInfo(_ asset: YunYuAsset) -> String {
+        if video.phase == .failed { return "预览失败，点击重试" }
+        if video.phase == .loading { return "正在缓冲…" }
+        var parts = [work.categoryName]
+        if let duration = asset.durationMs, duration > 0 {
+            let seconds = max(1, Int((Double(duration) / 1000).rounded()))
+            parts.append(String(format: "%ld:%02ld", seconds / 60, seconds % 60))
+        }
+        if let fps = asset.frameRate, fps.isFinite, fps > 0 {
+            parts.append(String(format: "%.0f FPS", fps))
+        }
+        if transfer.localFile != nil { parts.append("本地") }
+        return parts.joined(separator: "  ·  ")
     }
 
     /// 短暂停留后只预热浏览方向的下一张缩略图，切图、下载和离开都会取消。
@@ -257,6 +325,7 @@ private struct YunYuDetailPage: View {
         recommendedID = detail.recommendedVersion(screens: target.pixelSizes, fitMode: target.fitMode,
                                                   preferVideo: preferVideo)?.id ?? ""
         guard !manualVersion, !recommendedID.isEmpty, versionID != recommendedID else { return }
+        video.stop()
         transfer = YunYuTransfer()
         versionID = recommendedID
     }
@@ -300,7 +369,10 @@ private struct YunYuDetailPage: View {
         }
         .task(id: job) {
             guard let job else { return }
+            let displays = target.selectedIDs
+            let screenID = target.screenID
             await transfer.run(job, asset: asset, work: work, service: service, context: context) { item in
+                guard target.selectedIDs == displays, target.screenID == screenID, target.screen != nil else { return }
                 dismiss()
                 onApply(item)
             }
@@ -313,6 +385,7 @@ private struct YunYuDetailPage: View {
             if detail.versions.count > 1 {
                 Picker("版本", selection: Binding(get: { versionID }, set: { id in
                     guard versionID != id, transfer.request == nil else { return }
+                    video.stop()
                     transfer = YunYuTransfer()
                     manualVersion = true
                     versionID = id
@@ -329,7 +402,7 @@ private struct YunYuDetailPage: View {
         }
     }
 
-    /// 静态图片允许直接设置或单独保存到本地，视频沿用先导入再应用的流程。
+    /// 保存和设置都先结束预览，避免同时传输预览流与成品。
     private func buttons(_ asset: YunYuAsset) -> some View {
         HStack(spacing: 12) {
             if transfer.request != nil {
@@ -345,15 +418,17 @@ private struct YunYuDetailPage: View {
                     Label("已加入", systemImage: "checkmark.circle").foregroundStyle(.secondary)
                 } else {
                     Button(transfer.retryIntent == .save ? "重试下载" : "加入我的壁纸", systemImage: "arrow.down.circle") {
+                        video.stop()
                         transfer.start(.save)
                     }
                 }
-                if !asset.isVideo || transfer.imported {
-                    Button(transfer.retryIntent == .apply ? "重试设置" : "设为壁纸") {
-                        transfer.start(.apply)
-                    }
-                    .buttonStyle(.borderedProminent).disabled(target.screen == nil)
+                let applyTitle = asset.isVideo && !transfer.imported ? "下载并设置动态壁纸" : "设为壁纸"
+                let current = activeURL != nil && activeURL == transfer.localFile
+                Button(current ? "✓ 使用中" : transfer.retryIntent == .apply ? "重试设置" : applyTitle) {
+                    video.stop()
+                    transfer.start(.apply)
                 }
+                .buttonStyle(.borderedProminent).disabled(target.screen == nil || current)
             }
         }
     }

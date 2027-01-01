@@ -131,6 +131,9 @@ private struct YunYuPoster: View {
                 YunYuArtwork(url: work.thumbnailUrl, service: service, poster: work,
                              framing: featured ? 0.64 : (trailing ? 0.82 : 0.28))
                     .id(work.id)
+                    .overlay {
+                        if work.hasVideo && hovered { WallpaperHoverVideo(work: work, service: service).id(work.id) }
+                    }
                     .scaleEffect(hovered && !reduceMotion ? 1.018 : 1)
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.26), value: hovered)
                 LinearGradient(colors: [.clear, .black.opacity(0.10), .black.opacity(0.52)],
@@ -194,6 +197,8 @@ struct YunYuTopicTile: View {
 
 /// 自适应网格按作品标识复用缩略图，少量结果在大窗口中也保持常规卡片大小。
 struct YunYuWorkGrid: View {
+    @AppStorage("wallpaperGridColumns") private var preferredColumns = 0
+    @Environment(\.browserPage) private var page
     let works: [YunYuWork]
     let service: YunYuCatalogService
     let width: CGFloat
@@ -201,10 +206,21 @@ struct YunYuWorkGrid: View {
 
     var body: some View {
         let minimum = min(width, works.count == 2 && width >= 720 ? 344 : (width < 620 ? 192 : 240))
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: minimum), spacing: 14)], spacing: 14) {
+        let count = WallpaperGridMenu.count(width: width, spacing: 14, preferred: preferredColumns, automatic: max(1, minimum))
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: count), spacing: 14) {
             ForEach(works) { work in
                 YunYuWorkTile(work: work, service: service, open: open)
             }
         }
+        .scrollTargetLayout()
+        .onKeyPress(.leftArrow) { move(-1) }
+        .onKeyPress(.rightArrow) { move(1) }
+    }
+
+    /// 左右键沿当前筛选结果移动，不跳出当前专题。
+    private func move(_ step: Int) -> KeyPress.Result {
+        guard let page else { return .ignored }
+        if let next = page.neighbor(works.map { "work:" + $0.id }, step: step) { page.move(to: next) }
+        return .handled
     }
 }

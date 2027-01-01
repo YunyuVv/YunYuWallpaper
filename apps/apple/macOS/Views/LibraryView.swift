@@ -25,6 +25,59 @@ enum LibraryCategory: String, CaseIterable {
     }
 }
 
+/// 图库、本地库和收藏共用列数偏好。窄窗口保留按钮和标题需要的最小空间。
+struct WallpaperGridMenu: View {
+    @AppStorage("wallpaperGridColumns") private var columns = 0
+
+    /// 0 代表沿用各页面原有的自动排版，显式列数只在宽度足够时生效。
+    static func count(width: CGFloat, spacing: CGFloat, preferred: Int, automatic: CGFloat) -> Int {
+        let custom = (3...6).contains(preferred)
+        let minimum = custom ? CGFloat(168) : automatic
+        let capacity = max(1, Int((max(0, width) + spacing) / (minimum + spacing)))
+        return custom ? min(preferred, capacity) : capacity
+    }
+
+    var body: some View {
+        Menu {
+            Picker("每行壁纸", selection: $columns) {
+                Text("自动").tag(0)
+                ForEach(3...6, id: \.self) { count in
+                    Text("每行 \(count) 张").tag(count)
+                }
+            }
+        } label: {
+            Label("缩略图大小", systemImage: "rectangle.grid.3x2")
+        }
+        .labelStyle(.iconOnly).menuStyle(.borderlessButton).menuIndicator(.hidden)
+        .fixedSize().help("缩略图大小")
+    }
+}
+
+/// 使用素材库已保存的像素信息进行组合筛选，滚动和切换筛选时不打开文件。
+struct LibraryDimensions: Equatable {
+    /// 正方形作品单独归类，避免同时被计入横屏和竖屏。
+    enum Orientation: String, CaseIterable {
+        case all = "不限方向", landscape = "横屏", portrait = "竖屏", square = "方形"
+    }
+
+    var orientation = Orientation.all
+    var minimumShortSide = 0
+    var active: Bool { orientation != .all || minimumShortSide > 0 }
+
+    /// 用短边判断清晰度，让横屏、竖屏和超宽屏使用相同标准。未知尺寸仅在无限制时保留。
+    func matches(_ item: MediaItem) -> Bool {
+        guard active else { return true }
+        guard let w = item.width, let h = item.height, w.isFinite, h.isFinite, w > 0, h > 0,
+              min(w, h) >= Double(minimumShortSide) else { return false }
+        switch orientation {
+        case .all: return true
+        case .landscape: return w > h
+        case .portrait: return w < h
+        case .square: return w == h
+        }
+    }
+}
+
 // LibraryView：素材库列表与筛选
 struct LibraryView: View {
     @Environment(\.modelContext) private var modelContext // 数据上下文
@@ -43,17 +96,19 @@ struct LibraryView: View {
     @Query(sort: \YunYuFavorite.addedAt, order: .reverse) private var onlineFavorites: [YunYuFavorite]
     @State private var onlineSelection: YunYuPreview?
     @State private var artworkRetry = 0
-    @State private var scope = FavoriteScope.all
+    private var scope: FavoriteScope { page.scope }
 
     /// 来源只控制收藏页的显示，不改变素材库的选择和搜索规则。
-    private enum FavoriteScope: String, CaseIterable {
+    enum FavoriteScope: String, CaseIterable {
         case all = "全部", local = "本地", online = "在线"
     }
 
     /// 只展示当前图库保存的作品，避免调试环境和正式环境互相访问。
     private var onlineWorks: [YunYuWork] {
         guard favoritesPage, scope != .local, let yunYuService else { return [] }
+        let visibleLocal = scope == .all ? Set(filteredItems.compactMap(\.catalogKey)) : []
         return onlineFavorites.compactMap { favorite in
+            guard !visibleLocal.contains(favorite.key) else { return nil }
             guard favorite.source == yunYuService.source, favorite.matches(searchText, type: filterType) else { return nil }
             return favorite.work
         }
@@ -64,20 +119,45 @@ struct LibraryView: View {
     let onShowDetail: (GalleryPreview) -> Void // 打开详情页回调
     @State private var showingTagEditor = false // 是否显示标签弹窗
     @State private var tagInput = "" // 标签输入
-    @State private var viewMode: ViewMode = .grid // 视图模式
+    @State var page = BrowserPage()
+    private var viewMode: ViewMode { page.viewMode }
     @State private var activeWallpaperIDs: Set<UUID> = []
     @State private var pendingRemoval: MediaRemoval.Plan?
     private let removal = MediaRemoval()
+    @State private var favoriteFailed = false
     @State private var deleteAlertMessage: String? // 删除失败提示
 
     // ViewMode：视图模式
-    private enum ViewMode: String { // 可选类型
+    enum ViewMode: String { // 可选类型
         case grid // 网格
         case list // 列表
     }
 
-    // 基准单元宽度
-    private let cardMinWidth: CGFloat = 245
+    @AppStorage("wallpaperGridColumns") private var preferredColumns = 0
+    @State private var dimensions = LibraryDimensions()
+
+    /// 本地筛选独立于在线分类，没有可信尺寸的在线卡片不参加过滤。
+    private var dimensionsMenu: some View {
+        Menu {
+            Picker("方向", selection: $dimensions.orientation) {
+                ForEach(LibraryDimensions.Orientation.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
+            Divider()
+            Picker("分辨率", selection: $dimensions.minimumShortSide) {
+                Text("不限分辨率").tag(0)
+                Text("短边 ≥ 1080 px").tag(1080)
+                Text("短边 ≥ 1440 px").tag(1440)
+                Text("短边 ≥ 2160 px").tag(2160)
+            }
+            Divider()
+            Button("重置筛选") { dimensions = LibraryDimensions() }.disabled(!dimensions.active)
+        } label: {
+            Label("方向和分辨率", systemImage: dimensions.active ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                .foregroundStyle(dimensions.active ? Color.accentColor : .secondary)
+        }
+        .labelStyle(.iconOnly).menuStyle(.borderlessButton).menuIndicator(.hidden)
+        .fixedSize().help("方向和分辨率")
+    }
 
     var body: some View { // 主体
         VStack(alignment: .leading, spacing: 0) {
@@ -88,30 +168,32 @@ struct LibraryView: View {
                         ForEach(LibraryCategory.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                     }
                 } else if yunYuService != nil {
-                    Picker("收藏来源", selection: $scope) {
+                    Picker("收藏来源", selection: $page.scope) {
                         ForEach(FavoriteScope.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                     }
                 }
             }
             .labelsHidden().pickerStyle(.segmented).fixedSize()
             .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .trailing) {
+                HStack(spacing: 12) {
+                    if !favoritesPage { dimensionsMenu }
+                    if viewMode == .grid { WallpaperGridMenu() }
+                }
+            }
             .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 4)
 
-            // 两页共用筛选逻辑，只有「我的壁纸」按需展开搜索框。
-            if favoritesPage {
-                mediaContent.searchable(text: $searchText, prompt: "搜索收藏")
-            } else {
-                mediaContent.wallpaperSearch(text: $searchText, prompt: "搜索文件名/标签")
-            }
+            mediaContent.wallpaperSearch(text: $searchText, prompt: favoritesPage ? "搜索收藏" : "搜索文件名/标签")
         }
         .navigationTitle(favoritesPage ? "收藏" : "我的壁纸")
         .background(Color(nsColor: .windowBackgroundColor))
+        .onChange(of: dimensions) { selectionIDs.removeAll(); focusedItemID = nil }
         .onChange(of: category) { selectionIDs.removeAll(); focusedItemID = nil }
         .onChange(of: scope) { selectionIDs.removeAll(); focusedItemID = nil }
     }
 
     /// 搜索、批量操作和空格预览只作用于当前可见的媒体列表。
-    private var mediaContent: some View {
+    private var mediaList: some View {
         VStack(spacing: 0) {
             if filteredItems.isEmpty && onlineWorks.isEmpty {
                 emptyContent
@@ -122,11 +204,13 @@ struct LibraryView: View {
                 listContent // 列表内容
             }
         }
+        .environment(\.browserPage, page)
+        .environment(\.preferDynamic, filterType == .video)
         .environment(\.yunYuArtworkRetry, artworkRetry)
         .environment(\.yunYuFavoriteKeys, favoritesPage ? Set(onlineFavorites.map(\.key)) : [])
         .sheet(item: $onlineSelection) { preview in
             if let yunYuService {
-                YunYuDetailView(selection: preview, service: yunYuService, onApply: onApply, target: yunYuTarget)
+                YunYuDetailView(selection: preview, service: yunYuService, onApply: onApply, target: yunYuTarget, preferVideo: filterType == .video)
             }
         }
         .onAppear { // 进入时刷新当前壁纸
@@ -138,6 +222,9 @@ struct LibraryView: View {
         .onReceive(NotificationCenter.default.publisher(for: VideoWallpaperService.stateDidChange)) { _ in refreshActiveWallpaper() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in refreshActiveWallpaper() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in refreshActiveWallpaper() }
+        .onChange(of: page.highlighted) {
+            if let id = page.highlighted, UUID(uuidString: id) == nil { selectionIDs.removeAll() }
+        }
         .onChange(of: searchText) { selectionIDs.removeAll() }
         .onChange(of: showFavoritesOnly) { selectionIDs.removeAll() }
         .onChange(of: selectionIDs) { _, newValue in // 同步详情选择
@@ -145,6 +232,7 @@ struct LibraryView: View {
                 focusedItemID = nil
             } else if newValue.count == 1 {
                 focusedItemID = newValue.first
+                page.highlighted = newValue.first?.uuidString
             } else if let current = focusedItemID, newValue.contains(current) {
                 // 保留当前焦点
             } else {
@@ -156,6 +244,10 @@ struct LibraryView: View {
             openPreview(item)
             return .handled
         }
+    }
+
+    private var mediaContent: some View {
+        mediaList
         .toolbar { // 工具栏
             Button { // 导入按钮
                 onImport() // 触发导入
@@ -167,7 +259,7 @@ struct LibraryView: View {
                 Button("重试加载封面", systemImage: "arrow.clockwise") { artworkRetry += 1 }
                     .keyboardShortcut("r", modifiers: .command).help("重试加载在线收藏封面")
             }
-            Picker("视图", selection: $viewMode) {
+            Picker("视图", selection: $page.viewMode) {
                 Label("网格", systemImage: "square.grid.2x2").tag(ViewMode.grid)
                 Label("列表", systemImage: "list.bullet").tag(ViewMode.list)
             }
@@ -240,6 +332,7 @@ struct LibraryView: View {
         } message: { plan in
             Text(plan.canTrash ? "仅移除记录会保留文件。移到废纸篓会同时移除记录和本地副本。" : "只移除记录，保留文件。")
         }
+        .alert("无法保存收藏", isPresented: $favoriteFailed) { Button("好", role: .cancel) {} }
         .alert("无法移除壁纸", isPresented: Binding(
             get: { deleteAlertMessage != nil },
             set: { _ in deleteAlertMessage = nil }
@@ -248,6 +341,23 @@ struct LibraryView: View {
         } message: {
             Text(deleteAlertMessage ?? "")
         }
+    }
+
+    /// 过滤器和展示方式共同决定当前位置，切换筛选时清理旧焦点。
+    private var scrollKey: String {
+        [category.rawValue, scope.rawValue, viewMode.rawValue, String(showFavoritesOnly), dimensions.orientation.rawValue, String(dimensions.minimumShortSide), searchText].joined(separator: "/")
+    }
+
+    /// 同一网格内可从在线作品连续移动到本地文件。
+    private func move(_ step: Int) -> KeyPress.Result {
+        let ids = onlineWorks.map { "work:" + $0.id } + filteredItems.map { $0.id.uuidString }
+        guard let next = page.neighbor(ids, step: step) else { return .handled }
+        page.move(to: next)
+        if let id = UUID(uuidString: next) {
+            selectionIDs = [id]
+            focusedItemID = id
+        } else { selectionIDs.removeAll() }
+        return .handled
     }
 
     private var gridContent: some View { // 网格内容
@@ -265,20 +375,23 @@ struct LibraryView: View {
                             item: item, // 素材
                             isSelected: selectionIDs.contains(item.id), // 选中态
                             isActive: isActiveWallpaper(item), // 使用中态
-                            minWidth: min(cardMinWidth, max(1, geometry.size.width - 40)), // 最小宽度
-                            onSelect: { handleSelection(item) }, // 选择回调
+                            onSelect: { page.highlighted = item.id.uuidString; handleSelection(item) }, // 选择回调
                             onApply: { onApply(item) }, // 设置壁纸
                             onShowDetail: { openPreview(item) }, // 打开详情页
                             onDelete: { confirmRemoval(for: item) },
                             onToggleFavorite: { // 收藏切换
-                                item.isFavorite.toggle() // 切换
-                                try? modelContext.save() // 保存
+                                toggleFavorite(item)
                             }
                         )
+                        .id(item.id.uuidString)
                     }
                 }
+                .scrollTargetLayout()
                 .padding(20)
             }
+            .modifier(BrowserScroll(page: page, key: scrollKey))
+            .onKeyPress(.leftArrow) { move(-1) }
+            .onKeyPress(.rightArrow) { move(1) }
             // 和发现页一样，网格以外层宽度计算列数，滚动时保持卡片可用宽度不变。
             .scrollIndicators(.never, axes: .vertical)
             .frame(width: geometry.size.width, height: geometry.size.height)
@@ -291,6 +404,7 @@ struct LibraryView: View {
             if let yunYuService {
                 ForEach(onlineWorks) { work in
                     YunYuFavoriteRow(work: work, service: yunYuService) { onlineSelection = YunYuPreview($0, in: onlineWorks) }
+                        .id("work:" + work.id)
                         .selectionDisabled()
                 }
             }
@@ -300,12 +414,21 @@ struct LibraryView: View {
                     isActive: isActiveWallpaper(item) // 使用中态
                 )
                     .tag(item.id)
+                    .id(item.id.uuidString)
+                    .simultaneousGesture(TapGesture(count: 2).onEnded { openPreview(item) })
                     .contextMenu {
+                        Button("预览") { openPreview(item) }
+                        Button("设为壁纸") { onApply(item) }
+                        Button(item.isFavorite ? "取消收藏" : "收藏") { toggleFavorite(item) }
+                        Button("在访达中显示") { NSWorkspace.shared.activateFileViewerSelecting([item.fileURL]) }
                         Button("移除…", role: .destructive) { confirmRemoval(for: item) }
                     }
             }
             .onDelete(perform: deleteItems)
         }
+        .modifier(BrowserScroll(page: page, key: scrollKey))
+        .onKeyPress(.leftArrow) { move(-1) }
+        .onKeyPress(.rightArrow) { move(1) }
         .scrollContentBackground(.hidden)
         .background(Color.clear)
         .scrollIndicators(.hidden)
@@ -314,15 +437,16 @@ struct LibraryView: View {
 
     private var filteredItems: [MediaItem] { // 过滤结果
         if favoritesPage && scope == .online { return [] }
-        return items.filter { item in // 过滤逻辑
+        let matches = items.filter { item in // 过滤逻辑
             if let filterType { // 类型过滤
                 if item.type != filterType { return false } // 不匹配
             }
             if favoritesPage || showFavoritesOnly { // 仅收藏
                 if !item.isFavorite { return false } // 非收藏
             }
-            return item.matchesGallerySearch(searchText)
+            return dimensions.matches(item) && item.matchesGallerySearch(searchText)
         }
+        return favoritesPage && scope == .all ? DesktopFavorites.distinct(matches) : matches
     }
 
     // openPreview：沿用当前搜索和筛选顺序，方向键不会跳到其他分区。
@@ -343,10 +467,14 @@ struct LibraryView: View {
     }
 
     private func applyFavorite(_ value: Bool) { // 批量收藏
-        for item in selectedItems { // 遍历
-            item.isFavorite = value // 设置
-        }
-        try? modelContext.save() // 保存
+        do { try DesktopFavorites.set(selectedItems, value: value, context: modelContext) }
+        catch { favoriteFailed = true }
+    }
+
+    /// 单项收藏与详情和菜单栏共用持久化逻辑。
+    private func toggleFavorite(_ item: MediaItem) {
+        do { try DiscoverySample.toggleFavorite(item, in: modelContext) }
+        catch { favoriteFailed = true }
     }
 
     private func applyRating(_ value: Int) { // 批量评分
@@ -389,13 +517,13 @@ struct LibraryView: View {
 
     private func gridColumns(for width: CGFloat) -> [GridItem] {
         let usableWidth = max(width - 40, 0)
-        let count = max(Int((usableWidth + 16) / (cardMinWidth + 16)), 1)
+        let count = WallpaperGridMenu.count(width: usableWidth, spacing: 16, preferred: preferredColumns, automatic: 245)
         return Array(repeating: GridItem(.flexible(), spacing: 16), count: count)
     }
 
     // emptyContent：没有素材时提供导入入口，筛选无结果时可直接清除条件。
     private var emptyContent: some View {
-        let emptyCategory = !favoritesPage && searchText.isEmpty && !showFavoritesOnly
+        let emptyCategory = !favoritesPage && searchText.isEmpty && !showFavoritesOnly && !dimensions.active
         return ContentUnavailableView {
             if favoritesPage && searchText.isEmpty && filterType == nil {
                 Label(scope == .online ? "还没有在线收藏" : (scope == .local ? "还没有本地收藏" : "还没有收藏"),
@@ -412,10 +540,11 @@ struct LibraryView: View {
         } actions: {
             if emptyCategory {
                 Button("导入素材", action: onImport)
-            } else if !searchText.isEmpty || filterType != nil || showFavoritesOnly {
+            } else if !searchText.isEmpty || filterType != nil || showFavoritesOnly || dimensions.active {
                 Button("清除筛选") {
                     searchText = ""
                     showFavoritesOnly = false
+                    dimensions = LibraryDimensions()
                     if favoritesPage { category = .all }
                 }
             }
@@ -448,11 +577,11 @@ struct LibraryView: View {
 
 // MediaCardButton：素材卡片按钮（拆分复杂度）
 private struct MediaCardButton: View { // 子视图
+    @Environment(\.browserPage) private var page
     @FocusState private var isFocused: Bool // 键盘聚焦时同样显示名称和快捷操作
     let item: MediaItem // 素材
     let isSelected: Bool // 选中态
     let isActive: Bool // 使用中态
-    let minWidth: CGFloat // 最小宽度
     let onSelect: () -> Void // 选择回调
     let onApply: () -> Void // 设置壁纸
     let onShowDetail: () -> Void // 打开详情页
@@ -461,6 +590,7 @@ private struct MediaCardButton: View { // 子视图
 
     var body: some View { // 主体
         Button {
+            isFocused = true
             onSelect() // 选择
         } label: {
             MediaCard( // 卡片
@@ -473,25 +603,24 @@ private struct MediaCardButton: View { // 子视图
                 onToggleFavorite: onToggleFavorite, // 快捷收藏
                 isKeyboardFocused: isFocused
             )
-            .frame(minWidth: minWidth) // 最小宽度
         }
         .buttonStyle(.plain)
         .focusable()
         .focused($isFocused)
+        .onChange(of: page?.keyboardTarget, initial: true) {
+            if page?.keyboardTarget == item.id.uuidString { isFocused = true }
+        }
         .onKeyPress(.space) { onShowDetail(); return .handled }
         .focusEffectDisabled()
-        .accessibilityLabel(item.fileURL.lastPathComponent)
+        .accessibilityLabel(item.discoveryTitle)
         .accessibilityValue(isActive ? "使用中" : isSelected ? "已选中" : "")
-        .simultaneousGesture( // 双击快速设置
-            TapGesture(count: 2).onEnded {
-                onApply()
-            }
-        )
+        .simultaneousGesture(TapGesture(count: 2).onEnded { onShowDetail() })
         .contextMenu {
             Button("设为壁纸") { // 设置壁纸
                 onApply() // 执行
             }
-            Button("详情", action: onShowDetail)
+            Button("大图预览", action: onShowDetail)
+            Button("在访达中显示") { NSWorkspace.shared.activateFileViewerSelecting([item.fileURL]) }
             Button(item.isFavorite ? "取消收藏" : "标记收藏") { // 收藏
                 onToggleFavorite() // 切换
             }

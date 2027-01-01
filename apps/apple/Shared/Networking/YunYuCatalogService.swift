@@ -192,8 +192,8 @@ actor YunYuCatalogService {
         return result
     }
 
-    /// 拒绝本地文件、明文外站和向其他本机端口的资源请求。
-    private func validateURL(_ url: URL) throws {
+    /// 下载和播放器共用资源地址检查，拒绝本地文件、明文外站及其他本机端口。
+    func validateURL(_ url: URL) throws {
         guard let host = url.host, url.user == nil, url.password == nil,
               url.scheme == "https" || (base.scheme == "http" && url.scheme == "http" &&
                 ["localhost", "127.0.0.1"].contains(host) && base.port == url.port) else {

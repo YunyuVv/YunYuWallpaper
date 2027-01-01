@@ -8,7 +8,7 @@ struct WallpaperHistoryView: View {
     let onPreview: (GalleryPreview) -> Void
     let onApply: (MediaItem, String) -> Void
 
-    private static var recent: FetchDescriptor<History> {
+    static var recent: FetchDescriptor<History> {
         var request = FetchDescriptor<History>(
             predicate: #Predicate { $0.media != nil && $0.error == nil },
             sortBy: [SortDescriptor(\.appliedAt, order: .reverse), SortDescriptor(\.screenID)])
@@ -52,7 +52,7 @@ struct WallpaperHistoryView: View {
     /// 快速应用仅指向记录中的原屏。原屏断开时仍能点缩略图进预览，手动选择其他显示器。
     private func row(_ entry: History, item: MediaItem) -> some View {
         let screen = target.screens.first { ScreenHelper.screenIdentifier($0) == entry.screenID }
-        let name = item.fileURL.deletingPathExtension().lastPathComponent
+        let name = item.discoveryTitle
         return HStack(spacing: 14) {
             Button {
                 target.screenID = entry.screenID

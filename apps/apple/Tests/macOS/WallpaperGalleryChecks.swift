@@ -31,10 +31,13 @@ struct WallpaperGalleryChecks {
             try await snapshots.save(section, name: "storage", width: 760, height: 410, dark: false)
             try await snapshots.save(section, name: "storage-narrow", width: 360, height: 410, dark: true)
         }
-        try await snapshots.save(ContentView(), name: "welcome", width: 1180, height: 760, dark: false)
-        // 显式提供图库入口以显示来源栏，内存库没有在线作品，不会发送网络请求。
-        let catalog = YunYuCatalogService(base: URL(string: "http://localhost:16666")!,
+        // 无服务的本机地址和独立缓存，避免首页读取真实图库。
+        let catalog = YunYuCatalogService(base: URL(string: "http://127.0.0.1:1")!,
                                          cache: YunYuDiskCache(root: root.appending(path: "FavoritesCache")))
+        try await YunYuPreviewChecks.playback(root: root, service: catalog, context: container.mainContext)
+        try await snapshots.save(ContentView(service: catalog), name: "welcome", width: 1180, height: 760, dark: false)
+        let itemCount = try container.mainContext.fetchCount(FetchDescriptor<MediaItem>())
+        precondition(itemCount == 0, "仅浏览内置壁纸不应写入素材库")
         /// 对照空库、筛选无结果与有收藏时的来源栏位置。
         func favoritesPage(search: String = "") -> LibraryView {
             LibraryView(selectionIDs: .constant([]), focusedItemID: .constant(nil), searchText: .constant(search),
@@ -64,10 +67,11 @@ struct WallpaperGalleryChecks {
         precondition(disconnected.screen == nil && disconnected.pixelSizes.isEmpty && disconnected.screenID == "offline")
         CurrentWallpaperStore.shared.setCurrent(item: items[0])
         defer { CurrentWallpaperStore.shared.clear() }
-        try await snapshots.save(ContentView(), name: "discover", width: 1200, height: 760, dark: true)
-        try await snapshots.save(ContentView(), name: "narrow", width: 720, height: 670, dark: false)
-        try await checkNavigation(snapshots, catalog: configuration)
-        try await checkScrollLayout(snapshots, items: items)
+        try await snapshots.save(ContentView(service: catalog), name: "discover", width: 1200, height: 760, dark: true)
+        try await snapshots.save(ContentView(service: catalog), name: "narrow", width: 720, height: 670, dark: false)
+        try await checkNavigation(snapshots, catalog: configuration, service: catalog)
+        try await checkScrollLayout(snapshots, items: items, service: catalog)
+        try await checkRotation(snapshots, items: items)
         let selected = items[1]
         selected.tags = "湖泊,蓝色"
         precondition(items.filter { $0.matchesGallerySearch("湖泊") }.map(\.id) == [selected.id])
@@ -119,6 +123,7 @@ struct WallpaperGalleryChecks {
         }
         try await snapshots.save(PexelsWallpapersView(store: pexels), name: "pexels", width: 620, height: 560, dark: false)
         try YunYuCatalogChecks.offline()
+        try await YunYuPreviewChecks.discovery(root: root, images: items.map(\.fileURL), snapshots: snapshots)
         try await YunYuPreviewChecks.media(root: root, images: items.map(\.fileURL), snapshots: snapshots)
         try await YunYuPreviewChecks.retry(root: root, image: items[0].fileURL, snapshots: snapshots)
         try YunYuFavoriteChecks.persistence(root: root)
@@ -129,10 +134,15 @@ struct WallpaperGalleryChecks {
                   base == production || ["localhost", "127.0.0.1"].contains(base.host) else { throw YunYuError.invalidAddress }
             try await YunYuFavoriteChecks.freshness(base: base, root: root)
             let service = YunYuCatalogService(base: base, cache: YunYuDiskCache(root: root.appending(path: "CatalogCache")))
+            if ProcessInfo.processInfo.environment["YUNYU_CHECK_PREVIEW"] == "1" {
+                try await YunYuPreviewChecks.onlineVideo(service: service, snapshots: snapshots)
+            }
             let first = try await YunYuCatalogChecks.check(service: service, directory: root, context: container.mainContext,
                 importFiles: ProcessInfo.processInfo.environment["YUNYU_CHECK_IMPORT"] == "1", snapshots: snapshots)
             if let first { try await YunYuFavoriteChecks.gallery(work: first, service: service, snapshots: snapshots) }
             try await YunYuCatalogChecks.discovery(service: service, snapshots: snapshots)
+            try await snapshots.save(ContentView(service: service), name: "discover-live", width: 1200,
+                                     height: 760, dark: false, delay: 12000)
             let gallery = YunYuGalleryView(service: service, onApply: { _ in })
             try await snapshots.save(gallery, name: "yunyu", width: 1000, height: 680, dark: false, delay: 1600)
             try await snapshots.save(gallery, name: "yunyu-narrow", width: 590, height: 580, dark: true, delay: 900)
@@ -186,7 +196,7 @@ struct WallpaperGalleryChecks {
     }
 
     /// 仅使用独立偏好域。重建窗口读取上次布局，沉浸模式不能覆盖原来的选中色设置。
-    private static func checkNavigation(_ snapshots: GallerySnapshots, catalog: YunYuCatalogConfiguration) async throws {
+    private static func checkNavigation(_ snapshots: GallerySnapshots, catalog: YunYuCatalogConfiguration, service: YunYuCatalogService) async throws {
         let defaults = snapshots.defaults
         let key = MainLayout.storageKey
         precondition(key == "mainSidebarLayout" && MainLayout.immersive.rawValue == "compact")
@@ -205,12 +215,12 @@ struct WallpaperGalleryChecks {
             defaults.removeObject(forKey: key)
             defaults.removeObject(forKey: "sidebarSelectionStyle")
         }
-        try await snapshots.save(ContentView(catalog: catalog), name: "immersive", width: 1200, height: 760, dark: true) { view in
+        try await snapshots.save(ContentView(service: service), name: "immersive", width: 1200, height: 760, dark: true) { view in
             precondition(mainScrollView(in: view, width: view.bounds.width) != nil, "主图应使用整个窗口宽度")
         }
         defaults.set("system", forKey: "sidebarSelectionStyle")
-        try await snapshots.save(ContentView(catalog: catalog), name: "immersive-narrow", width: 720, height: 490, dark: false)
-        let library = ContentView(catalog: catalog, manageLibrary: .constant(true))
+        try await snapshots.save(ContentView(service: service), name: "immersive-narrow", width: 720, height: 490, dark: false)
+        let library = ContentView(service: service, manageLibrary: .constant(true))
         try await snapshots.save(library, name: "immersive-library", width: 1200, height: 760, dark: true)
         try await snapshots.save(library, name: "immersive-library-narrow", width: 680, height: 410, dark: false)
         try await snapshots.save(library, name: "immersive-library-short", width: 680, height: 340, dark: true)
@@ -218,7 +228,7 @@ struct WallpaperGalleryChecks {
                                  name: "settings-immersive", width: 800, height: 560, dark: true)
         precondition(defaults.string(forKey: key) == MainLayout.immersive.rawValue)
         defaults.set(MainLayout.standard.rawValue, forKey: key)
-        try await snapshots.save(ContentView(catalog: catalog), name: "standard", width: 1200, height: 760, dark: true) { view in
+        try await snapshots.save(ContentView(service: service), name: "standard", width: 1200, height: 760, dark: true) { view in
             precondition(mainScrollView(in: view, width: view.bounds.width) != nil, "主图应使用整个窗口宽度")
         }
         precondition(defaults.string(forKey: "sidebarSelectionStyle") == "system")
@@ -226,7 +236,7 @@ struct WallpaperGalleryChecks {
     }
 
     /// 四张静态图片只生成一排缩略图，用两种主图高度检查全宽滚动和顶部安全区。
-    private static func checkScrollLayout(_ snapshots: GallerySnapshots, items: [MediaItem]) async throws {
+    private static func checkScrollLayout(_ snapshots: GallerySnapshots, items: [MediaItem], service: YunYuCatalogService) async throws {
         let stills = Array(items.filter { !$0.isFavorite && $0.type == .image }.prefix(4))
         precondition(stills.count == 4)
         let video = MediaItem(type: .video, fileURL: stills[0].fileURL, width: 3840, height: 2160,
@@ -239,7 +249,8 @@ struct WallpaperGalleryChecks {
         for layout in [MainLayout.standard, .immersive] {
             let immersive = layout == .immersive
             let name = immersive ? "immersive" : "standard"
-            let discovery = DiscoverView(items: stills, busy: false, onImport: {}, onBrowse: { _, _ in },
+            let discovery = DiscoverView(service: service, target: YunYuDisplayTarget(), displays: [],
+                                         items: stills, busy: false, onImport: {}, onBrowse: { _, _ in },
                                          onApply: { _ in }, onPreview: { _ in }, layout: layout)
             try await snapshots.save(discovery, name: "\(name)-scroll-boundary", width: width, height: 708, dark: true,
                                      verify: checkScrollWidth)
@@ -264,7 +275,88 @@ struct WallpaperGalleryChecks {
                                   onImport: {}, onApply: { _ in }, onShowDetail: { _ in })
         try await snapshots.save(library, name: "library-scroll-boundary", width: 1128, height: 408, dark: false,
                                  verify: checkScrollWidth)
+        let page = BrowserPage()
+        let gallery = LibraryView(selectionIDs: .constant([]), focusedItemID: .constant(nil), searchText: .constant(""),
+                                  category: .constant(.all), showFavoritesOnly: .constant(false), favoritesPage: false,
+                                  onImport: {}, onApply: { _ in }, onShowDetail: { _ in }, page: page)
+        try await snapshots.save(gallery, name: "library-offset", width: 720, height: 370, dark: true) { view in
+            guard let scroll = mainScrollView(in: view, width: view.bounds.width) else { preconditionFailure() }
+            scroll.contentView.scroll(to: NSPoint(x: 0, y: 220))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            try await Task.sleep(for: .milliseconds(250))
+            precondition(abs(page.offset - 220) < 3, "未记录滚动位置 \(page.offset)")
+        }
+        try await snapshots.save(gallery, name: "library-restored", width: 720, height: 370, dark: true) { view in
+            guard let scroll = mainScrollView(in: view, width: view.bounds.width) else { preconditionFailure() }
+            precondition(abs(scroll.contentView.bounds.minY - 220) < 3, "切页后应恢复原有位置 \(scroll.contentView.bounds.minY)")
+        }
+        print("跨页滚动位置恢复通过")
         print("发现页临界高度和我的壁纸网格滚动宽度检查通过")
+    }
+
+    /// 用独立偏好和模拟时钟验证每日窗口、登录以外的规则、历史屏幕隔离及一周回退。
+    private static func checkRotation(_ snapshots: GallerySnapshots, items: [MediaItem]) async throws {
+        let defaults = snapshots.defaults
+        let calendar = Calendar.current
+        let morning = calendar.date(from: DateComponents(year: 2026, month: 12, day: 31, hour: 8))!
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: morning)!
+        let before = morning.addingTimeInterval(-60)
+        defaults.set(true, forKey: RotationOptions.morning)
+        defaults.set(true, forKey: RotationOptions.login)
+        precondition(!RotationOptions.loginDue(launchedAtLogin: false, at: morning, defaults: defaults))
+        precondition(RotationOptions.loginDue(launchedAtLogin: true, at: morning, defaults: defaults))
+        precondition(!RotationOptions.morningDue(at: before, defaults: defaults))
+        precondition(RotationOptions.morningDue(at: morning, defaults: defaults))
+        precondition(!RotationOptions.morningDue(at: morning.addingTimeInterval(14400), defaults: defaults))
+        RotationOptions.setHeld(true, at: before, defaults: defaults)
+        precondition(!RotationOptions.loginDue(launchedAtLogin: true, at: morning, defaults: defaults))
+        precondition(!RotationOptions.morningDue(at: morning, defaults: defaults))
+        precondition(RotationOptions.morningDue(at: tomorrow, defaults: defaults))
+        defaults.set(tomorrow.timeIntervalSince1970, forKey: RotationOptions.morningDone)
+        precondition(!RotationOptions.morningDue(at: tomorrow.addingTimeInterval(60), defaults: defaults))
+        let latest = MediaItem(type: .image, fileURL: items[0].fileURL, lastUsedAt: morning)
+        let older = MediaItem(type: .image, fileURL: items[1].fileURL, lastUsedAt: before)
+        let unused = MediaItem(type: .image, fileURL: URL(fileURLWithPath: "/临时/秋山_20261231_3840x2160_4K_60fps.jpg"))
+        precondition(unused.discoveryTitle == "秋山")
+        defaults.set(true, forKey: RotationOptions.week)
+        precondition(RotationOptions.candidates([latest, older, unused], at: tomorrow, defaults: defaults).map(\.id) == [unused.id])
+        precondition(RotationOptions.candidates([latest, older], at: tomorrow, defaults: defaults).map(\.id) == [older.id])
+        let screen = DesktopSummary(id: "a", name: "内建屏幕", resolution: "1920 × 1080", itemID: latest.id)
+        let log = [History(media: unused, screenID: "b", result: "手动设置"),
+                   History(media: latest, screenID: "a", result: "手动设置"),
+                   History(media: older, screenID: "a", result: "自动切换")]
+        precondition(MenuBarContentView.previous(in: log, for: screen)?.id == older.id)
+        var trail = log + [History(media: unused, screenID: "a", result: "手动设置")]
+        let back = WallpaperChanges.Origin.previous.rawValue
+        trail.insert(History(media: older, screenID: "a", result: back), at: 0)
+        let middle = DesktopSummary(id: "a", name: screen.name, resolution: screen.resolution, itemID: older.id)
+        precondition(MenuBarContentView.previous(in: trail, for: middle)?.id == unused.id)
+        trail.insert(History(media: unused, screenID: "a", result: back), at: 0)
+        let first = DesktopSummary(id: "a", name: screen.name, resolution: screen.resolution, itemID: unused.id)
+        precondition(MenuBarContentView.previous(in: trail, for: first) == nil)
+        trail.insert(History(media: latest, screenID: "a", result: "随机更换"), at: 0)
+        precondition(MenuBarContentView.previous(in: trail, for: screen)?.id == unused.id)
+        let vertical = MediaItem(type: .image, fileURL: unused.fileURL, width: 2160, height: 3840)
+        precondition(LibraryDimensions(orientation: .portrait, minimumShortSide: 2160).matches(vertical))
+        precondition(!LibraryDimensions(orientation: .landscape).matches(vertical))
+        precondition(!LibraryDimensions(minimumShortSide: 1080).matches(unused))
+        precondition(LibraryDimensions().matches(unused))
+        precondition(WallpaperGridMenu.count(width: 1150, spacing: 16, preferred: 6, automatic: 245) == 6)
+        precondition(WallpaperGridMenu.count(width: 350, spacing: 16, preferred: 6, automatic: 245) == 1)
+        precondition(WallpaperGridMenu.count(width: 1150, spacing: 16, preferred: 0, automatic: 245) == 4)
+        let library = BrowserPage(), favorites = BrowserPage()
+        library.search = "自然"
+        library.category = .video
+        library.move(to: "work:7")
+        precondition(favorites.search.isEmpty && favorites.category == .all && favorites.highlighted == nil)
+        precondition(library.neighbor(["work:7", "work:8"], step: 1) == "work:8")
+        try await snapshots.save(RotationSettings { EmptyView() }, name: "rotation", width: 740, height: 520, dark: false)
+        let menu = MenuBarContentView(readScreens: { _ in
+            [DesktopSummary(id: "a", name: "内建显示屏", resolution: "3024 × 1964", itemID: items[1].id),
+             DesktopSummary(id: "b", name: "外接显示器", resolution: "2560 × 1440", itemID: items[0].id)]
+        })
+        try await snapshots.save(menu, name: "menubar", width: 332, height: 410, dark: true)
+        print("晨间补换、跨年暂停、去重回退、分屏上一张、标题清理及分页状态通过")
     }
 
     /// 分多次检查可视区和文档宽度，避免单次快照刚好落在交替排版中宽度正常的一帧。

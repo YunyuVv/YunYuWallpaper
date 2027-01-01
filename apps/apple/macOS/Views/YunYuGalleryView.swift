@@ -7,15 +7,20 @@ extension EnvironmentValues {
     @Entry var yunYuArtworkRetry = 0
 }
 
-/// 在线图库独立于本地发现页，只有进入后才加载当前栏目的公开数据。
+/// 在线图库与发现共用公开接口缓存，单独维护列表和筛选状态。
 struct YunYuGalleryView: View {
     let service: YunYuCatalogService
     let onApply: (MediaItem) -> Void
     var target = YunYuDisplayTarget()
-    @State private var store = YunYuCatalogStore()
+    var initialType: MediaType?
+    @State var page = BrowserPage()
+    private var store: YunYuCatalogStore { page.store }
 
     var body: some View {
-        YunYuGalleryContent(store: store, service: service, onApply: onApply, target: target)
+        YunYuGalleryContent(store: store, service: service, onApply: onApply, target: target, mediaType: initialType, page: page)
+            .onAppear {
+                if initialType != nil && store.revision == 0 { store.show(.library) }
+            }
     }
 }
 
@@ -42,6 +47,7 @@ struct YunYuGalleryContent: View {
     @State private var selection: YunYuPreview?
     @State private var artworkRetry = 0
     @State var mediaType: MediaType?
+    @State var page = BrowserPage()
     @State private var skippedPages = 0
     @Namespace private var tabHighlight
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -80,10 +86,13 @@ struct YunYuGalleryContent: View {
                     .padding(.horizontal, inset)
                     .padding(.bottom, 24)
                 }
-                .id(scrollIdentity)
+                .modifier(BrowserScroll(page: page, key: scrollIdentity))
                 .scrollIndicators(.never, axes: .vertical)
             }
         }
+        .environment(\.browserPage, page)
+        .environment(\.preferDynamic, mediaType == .video)
+        .onChange(of: mediaType) { page.mediaType = mediaType }
         .environment(\.yunYuArtworkRetry, artworkRetry)
         .environment(\.yunYuFavoriteKeys, Set(favorites.map(\.key)))
         .navigationTitle("云屿图库")
@@ -123,7 +132,7 @@ struct YunYuGalleryContent: View {
 
     /// 宽窗只占一行，窄窗让分类和排序换行，保留五个栏目的直接入口。
     private func header(width: CGFloat) -> some View {
-        let narrow = width < 620
+        let narrow = width < 704
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
                 HStack(spacing: width < 430 ? 14 : 23) {
@@ -175,7 +184,8 @@ struct YunYuGalleryContent: View {
     /// 低频筛选收进原生菜单，保留选中分类名和加载后续分类的能力。
     private var filters: some View {
         let selected = store.categories.first { $0.id == store.filter.category }?.name ?? "全部分类"
-        return HStack(spacing: 16) {
+        return HStack(spacing: 14) {
+            WallpaperGridMenu()
             Menu {
                 category("全部分类", id: nil)
                 ForEach(store.categories) { group in
@@ -299,6 +309,7 @@ struct YunYuArtwork: View {
     var poster: YunYuWork?
     var framing: CGFloat = 0.5
     var radius: CGFloat = 12
+    var onUnavailable: (() -> Void)?
     @State private var image: NSImage?
     @State private var failed = false
     @Environment(\.yunYuArtworkRetry) private var retry
@@ -386,7 +397,10 @@ struct YunYuArtwork: View {
                 failed = poster != nil
             }
         } catch {
-            if !Task.isCancelled { failed = true }
+            if !Task.isCancelled {
+                failed = true
+                if image == nil { onUnavailable?() }
+            }
         }
     }
 }

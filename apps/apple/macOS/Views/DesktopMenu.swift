@@ -7,6 +7,7 @@ struct DesktopSummary: Identifiable, Equatable {
     let name: String
     let resolution: String
     let itemID: UUID?
+    var fit: FitMode? = nil
 
     /// 优先显示实际播放的视频，否则仅在系统桌面原图命中本地素材时显示缩略图。
     static func read(items: [MediaItem]) -> [DesktopSummary] {
@@ -14,14 +15,15 @@ struct DesktopSummary: Identifiable, Equatable {
         return screens.map { screen in
             let id = ScreenHelper.screenIdentifier(screen)
             let video = VideoWallpaperService.shared.playingItemID(on: id)
-            let path = DesktopAtmosphereService.shared.originalImageURL(for: id)?.standardizedFileURL.path
+            let source = DesktopAtmosphereService.shared.originalImage(for: id)
+            let path = source?.url.standardizedFileURL.path
             let local = video ?? items.first { $0.type == .image && $0.fileURL.standardizedFileURL.path == path }?.id
             let size = screen.frame.size
             let scale = screen.backingScaleFactor
             let duplicate = screens.filter { $0.localizedName == screen.localizedName }.count > 1
             let name = duplicate ? "\(screen.localizedName) · \(id)" : screen.localizedName
             return DesktopSummary(id: id, name: name,
-                resolution: "\(Int(size.width * scale)) × \(Int(size.height * scale))", itemID: local)
+                resolution: "\(Int(size.width * scale)) × \(Int(size.height * scale))", itemID: local, fit: video == nil ? source.flatMap { FitMode(rawValue: $0.options.fit.rawValue) } : nil)
         }
     }
 }
@@ -31,13 +33,13 @@ struct DesktopMenu: View {
     let items: [MediaItem]
     let target: YunYuDisplayTarget
     let open: (MediaItem?) -> Void
-    @State private var displays: [DesktopSummary] = []
+    @Binding var displays: [DesktopSummary]
 
     var body: some View {
         Menu("当前桌面", systemImage: "display") {
             ForEach(displays) { display in
                 let item = items.first { $0.id == display.itemID }
-                let subtitle = item?.fileURL.deletingPathExtension().lastPathComponent ?? display.resolution
+                let subtitle = item?.discoveryTitle ?? display.resolution
                 Button {
                     target.refresh()
                     target.screenID = display.id
@@ -58,6 +60,7 @@ struct DesktopMenu: View {
 
     /// 只有已确认的屏幕状态变化才触发列表刷新。
     private func refresh() {
+        if target.screens != NSScreen.screens { target.refresh() }
         let current = DesktopSummary.read(items: items)
         if displays != current { displays = current }
     }

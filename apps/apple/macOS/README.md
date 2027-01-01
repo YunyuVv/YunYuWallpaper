@@ -16,6 +16,18 @@ xcodebuild -project apps/apple/YunYuWallpaper.xcodeproj -scheme YunYuWallpaperMa
 
 测试脚本位于 [scripts](../scripts/)，独立检查的编译入口位于 [Tests](../Tests/macOS/)。在 `apps/apple/` 运行[检查清单](../AGENTS.md)中的命令。更新源保留[原文件路径](../../../version/version.json)。
 
+## 发现页验证
+
+Mac Target 从仓库中引用[内置图](../../server/public/hills.jpg)，无需运行服务端。先按上文构建，再执行 `bash scripts/check-wallpaper-gallery.sh`。默认使用独立目录模拟公开首页和离线场景，核对 `welcome`、`daily`、`daily-narrow`、`standard-toolbar` 与 `immersive-toolbar`。联网检查另生成 `discover-live`。启用临时导入时，以回调代替桌面设置，检查推荐版本和本地副本复用。
+
+## 动态预览验证
+
+在 `apps/apple/` 完成 Debug 构建后运行 `bash scripts/check-wallpaper-gallery.sh`。默认复用临时生成的 H.264 视频检查本地播放、悬停抢占、暂停、进度定位、循环、恢复、释放和地址限制。同时检查跨页滚动、收藏关联、模拟日期的换图选项和分屏回退。查看生成的 `menubar.png`、`rotation.png` 与 `library-restored.png` 核对控件布局。以下命令另外通过公开图库播放一件动态作品，生成 `video-preview`、`video-desktop`、`video-narrow` 快照。仅验证预览，不开启成品导入或更换桌面。
+
+```sh
+YUNYU_CHECK_URL=production YUNYU_CHECK_PREVIEW=1 bash scripts/check-wallpaper-gallery.sh
+```
+
 ## 云屿图库地址
 
 Debug 和 Release 默认使用[正式图库根地址](../Shared/Services/YunYuCatalogConfiguration.swift)。在「设置 → 高级 → 云屿图库 → 服务器地址」输入域名或 HTTPS 根地址，不带 `/admin`、`/api/v1` 或查询参数。保存后立即切换，恢复默认会切回正式图库。切换不会删除旧来源的在线收藏或本地壁纸。

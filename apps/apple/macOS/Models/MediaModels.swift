@@ -47,6 +47,8 @@ final class MediaItem {
     var id: UUID // 唯一 ID
     var typeRaw: String // 类型字符串
     var fileURL: URL // 文件路径
+    var catalogKey: String? // 已校验下载所属的图库和作品，旧素材及普通导入为空
+    var catalogMetadata: Data? // 作品摘要，离线收藏时用于还原在线卡片，旧素材允许为空
     var bookmarkData: Data? // 安全书签
     var createdAt: Date // 创建时间
     var lastUsedAt: Date? // 最近使用时间

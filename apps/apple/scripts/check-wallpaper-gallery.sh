@@ -7,6 +7,10 @@ ARCH="$(uname -m)"
 OBJECTS="$ROOT/Intermediates.noindex/YunYuWallpaper.build/Debug/YunYuWallpaperMac.build/Objects-normal/$ARCH"
 CHECK_DIRECTORY="$(mktemp -d /private/tmp/wallpaper-gallery-check.XXXXXX)"
 trap 'rm -rf "$CHECK_DIRECTORY"' EXIT
+# 命令行检查程序不在应用包内，复制实际构建出的内置壁纸供 Bundle.main 读取。
+cp "$ROOT/Products/Debug/YunYuWallpaper.app/Contents/Resources/hills.jpg" "$CHECK_DIRECTORY/hills.jpg"
+# 复用缩略图专项检查生成的两秒无声测试片，不依赖用户素材或外部编码器。
+bash scripts/check-media-thumbnails.sh --preview "$CHECK_DIRECTORY"
 grep -v '/wallpaperApp.o$' "$OBJECTS/YunYuWallpaper.LinkFileList" > "$CHECK_DIRECTORY/objects"
 xcrun swiftc -parse-as-library -swift-version 6 -default-isolation MainActor -warnings-as-errors \
     -target "$ARCH-apple-macos26.2" -module-cache-path /tmp/wallpaper-gallery-module-cache \

@@ -125,7 +125,8 @@ final class VideoWallpaperSession {
     private func load() {
         let item = AVPlayerItem(url: url)
         player.replaceCurrentItem(with: item)
-        if resumeTime > .zero { player.seek(to: resumeTime) }
+        // 默认容差会回退到更早的关键帧，短片在节能恢复后容易从头开始。
+        if resumeTime > .zero { player.seek(to: resumeTime, toleranceBefore: .zero, toleranceAfter: .zero) }
         endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime,
                                                              object: item, queue: .main) { [weak self, weak item] _ in
             MainActor.assumeIsolated {

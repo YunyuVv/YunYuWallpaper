@@ -113,6 +113,9 @@ struct VideoWallpaperChecks {
         let next = MediaItem(type: .video, fileURL: url)
         try service.applyVideo(item: next, fitMode: .fill, screenID: "a")
         precondition(a.closed && player.currentItem == nil && DesktopAtmosphereService.shared.changes == [true])
+        // 断开的另一块屏幕仍继承此前的全屏视频，明确切回图片后才取消它的重连。
+        precondition(service.playback?.assignment(on: "b")?.itemID == item.id)
+        service.stopForImage(on: "b")
         service.pauseAll()
         env.changeDisplays(["b": env.second])
         precondition(!service.isActive && env.surfaces.allSatisfy(\.closed))
@@ -136,6 +139,23 @@ struct VideoWallpaperChecks {
         try service.applyVideo(item: item, fitMode: .fill, screenID: nil)
         let retained = env.surfaces.first { !$0.closed && $0.frame == env.first }!.videoLayer.player!
         precondition(service.playingItemID(on: "b") == item.id)
+        let unchanged = retained.currentItem
+        try service.applyVideo(item: next, fitMode: .fit, screenID: "b")
+        precondition(service.playingItemID(on: "b") == next.id && retained.currentItem === unchanged)
+        env.changeDisplays(["a": env.first])
+        env.changeDisplays(["a": env.first, "b": env.second])
+        precondition(service.playingItemID(on: "b") == next.id && retained.currentItem === unchanged)
+        precondition(CurrentWallpaperStore.shared.playingVideoIDs == [item.id, next.id])
+        let missing = MediaItem(type: .video, fileURL: url.appendingPathExtension("missing"))
+        do {
+            try service.applyVideo(item: missing, fitMode: .fit, screenID: "a")
+            preconditionFailure("文件不存在时不能覆盖其他播放")
+        } catch {
+            precondition(retained.currentItem === unchanged && service.playingItemID(on: "b") == next.id)
+        }
+        service.stopIfUsing(next.id)
+        precondition(service.playingItemID(on: "b") == nil && retained.currentItem === unchanged)
+        try service.applyVideo(item: next, fitMode: .fill, screenID: "b")
         service.stopForImage(on: "b")
         precondition(service.playingItemID(on: "a") == item.id && service.playingItemID(on: "b") == nil)
         env.changeDisplays(["a": env.first])
@@ -147,6 +167,7 @@ struct VideoWallpaperChecks {
         service.stopForImage(on: "b")
         service.stopForImage(on: "a")
         precondition(!service.isActive && env.surfaces.allSatisfy(\.closed))
+        precondition(service.playback == nil && CurrentWallpaperStore.shared.playingVideoIDs.isEmpty)
         try await checkIdleRelease(url)
         if let index = CommandLine.arguments.firstIndex(of: "--preview") {
             try await preview(item, directory: URL(fileURLWithPath: CommandLine.arguments[index + 1]), defaults: defaults)

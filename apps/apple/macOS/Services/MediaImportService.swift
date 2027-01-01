@@ -132,13 +132,13 @@ struct MediaImportService {
     }
 
     // copyToAppLibraryIfNeeded：把文件复制到应用目录
-    private static func copyToAppLibraryIfNeeded(from url: URL) throws -> URL { // 复制文件
-        let targetDirectory = try appMediaDirectory() // 获取应用目录
+    static func copyToAppLibraryIfNeeded(from url: URL, directory: URL? = nil, name: String? = nil) throws -> URL {
+        let targetDirectory = try directory ?? appMediaDirectory()
         if url.path.hasPrefix(targetDirectory.path) { // 已在应用目录
             return url // 直接返回
         }
         let fileManager = FileManager.default // 文件管理器
-        let baseName = url.deletingPathExtension().lastPathComponent // 文件名
+        let baseName = name ?? url.deletingPathExtension().lastPathComponent // 文件名
         let ext = url.pathExtension // 扩展名
         var destination = targetDirectory.appendingPathComponent(baseName).appendingPathExtension(ext) // 目标路径
         var index = 1 // 序号

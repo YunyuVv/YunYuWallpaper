@@ -10,7 +10,7 @@ final class WallpaperChanges {
 
     /// 记录成功换图的来源，沿用已有历史表，不增加偏好或数据库字段。
     enum Origin: String {
-        case manual = "手动设置", random = "随机更换", rule = "自动切换", undo = "撤销换图"
+        case manual = "手动设置", random = "随机更换", previous = "上一张", rule = "自动切换", undo = "撤销换图"
     }
 
     /// 提示生命周期与撤销分离，提示消失后仍可用系统撤销命令。
@@ -52,9 +52,9 @@ final class WallpaperChanges {
     /// 除可见的视频外，底层静态图、断开后的重连目标也不能移除。
     func protectedIDs(in items: [MediaItem]) -> Set<UUID> {
         let paths = Set(desktop.protectedImages.map(Self.path))
-        let videoID = video.playback?.itemID
+        let videoIDs = video.playback?.itemIDs ?? []
         return Set(items.compactMap { item in
-            if item.id == videoID || paths.contains(Self.path(item.fileURL)) { return item.id }
+            if videoIDs.contains(item.id) || paths.contains(Self.path(item.fileURL)) { return item.id }
             guard item.bookmarkData != nil, let token = try? MediaAccessService.beginAccess(for: item) else { return nil }
             defer { token.stopAccess() }
             return paths.contains(Self.path(token.url)) ? item.id : nil
@@ -126,17 +126,13 @@ final class WallpaperChanges {
         if origin == .rule || after != before || change?.after != after { change = nil }
         notice = nil
         if origin != .rule {
-            var affected = applied
-            if item.type == .video, let old = before.video {
-                affected.formUnion(before.screens.filter(old.includes))
-            }
             if before != after, before.screens == after.screens,
                item.type == .video || applied.allSatisfy({ id in
                    guard let old = before.images[id], let new = after.images[id], let appliedURL else { return false }
                    return FileManager.default.isReadableFile(atPath: old.url.path)
                        && Self.path(new.url) == Self.path(appliedURL)
                }) {
-                change = Change(before: before, after: after, affected: affected, replacesImage: item.type == .image)
+                change = Change(before: before, after: after, affected: applied, replacesImage: item.type == .image)
             }
             let target = screenID.flatMap { ScreenHelper.screenByID($0)?.localizedName }
             notice = Notice(text: failure != nil ? "已更换 \(applied.count) 块屏幕" : target.map { "已应用到 \($0)" } ?? "已更换壁纸")
@@ -159,16 +155,9 @@ final class WallpaperChanges {
             throw WallpaperService.WallpaperError.setFailed("桌面或显示器已变化，无法撤销。")
         }
         let items = try context.fetch(FetchDescriptor<MediaItem>())
-        let oldVideo = items.first { $0.id == before.video?.itemID }
+        var videos: VideoWallpaperService.PreparedPlayback?
         if let playback = before.video, playback != current.video {
-            guard let oldVideo, before.screens.contains(where: playback.includes) else {
-                throw WallpaperService.WallpaperError.setFailed("原视频或目标屏幕不可用。")
-            }
-            let token = try MediaAccessService.beginAccess(for: oldVideo)
-            defer { token.stopAccess() }
-            guard FileManager.default.isReadableFile(atPath: token.url.path) else {
-                throw WallpaperService.WallpaperError.setFailed("原视频无法读取。")
-            }
+            videos = try video.prepareRestore(playback, items: items)
         }
         var restored: Set<String> = []
         defer {
@@ -194,12 +183,7 @@ final class WallpaperChanges {
             try await desktop.applyImages(sources) { restored.insert($0) }
         }
         if before.video != current.video {
-            if let playback = before.video, let oldVideo {
-                try video.applyVideo(item: oldVideo, fitMode: playback.fit, screenID: playback.targetID, excluding: playback.excluded)
-                if playback.paused { video.pauseAll() } else { video.resumeAll() }
-            } else {
-                video.stopAll()
-            }
+            video.restore(videos)
         }
         restored = change.affected
         notice = Notice(text: "已撤销更换壁纸")

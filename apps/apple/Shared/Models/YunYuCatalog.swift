@@ -12,7 +12,7 @@ nonisolated struct YunYuPage: Decodable, Sendable {
 }
 
 /// 列表只引用轻量缩略图，不携带原始母版或播放器。
-nonisolated struct YunYuWork: Decodable, Identifiable, Sendable {
+nonisolated struct YunYuWork: Codable, Identifiable, Sendable {
     let id: String
     let title: String
     let categoryName: String

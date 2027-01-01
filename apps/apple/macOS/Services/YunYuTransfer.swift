@@ -17,19 +17,22 @@ final class YunYuTransfer {
 
     private(set) var request: Request?
     private(set) var percent = 0
-    private(set) var imported = false
+    private(set) var localFile: URL?
+    var imported: Bool { localFile != nil }
     private(set) var failure: String?
     private(set) var retryIntent: Intent?
-    @ObservationIgnored private var inspectionID: UUID?
+    private var inspectionID: UUID?
+    var inspecting: Bool { inspectionID != nil }
 
     /// 浏览详情只查本机记录，不触发成品下载。开始下载后忽略之前的查询结果。
     func inspect(_ asset: YunYuAsset, service: YunYuCatalogService, context: ModelContext) async {
-        guard request == nil, !asset.isVideo else { return }
+        guard request == nil else { return }
         let token = UUID()
         inspectionID = token
+        defer { if inspectionID == token { inspectionID = nil } }
         do {
-            let available = try await MediaImportService.hasYunYu(asset, service: service, context: context)
-            if !Task.isCancelled && inspectionID == token { imported = available }
+            let file = try await MediaImportService.localYunYu(asset, service: service, context: context)
+            if !Task.isCancelled && inspectionID == token { localFile = file }
         } catch {
             guard !Task.isCancelled, inspectionID == token else { return }
             failure = YunYuError.message(for: error)
@@ -57,18 +60,18 @@ final class YunYuTransfer {
         defer { if request == job { request = nil } }
         do {
             let item = try await MediaImportService.importYunYu(asset, title: work.title, category: work.categoryName,
-                service: service, context: context, directory: directory, workID: work.id) { [weak self] value in
+                service: service, context: context, directory: directory, work: work) { [weak self] value in
                     Task { @MainActor in
                         guard let self, self.request == job, value > self.percent else { return }
                         self.percent = value
                     }
                 }
             guard request == job, !Task.isCancelled else { return }
-            imported = true
+            localFile = item.fileURL
             if job.intent == .apply { onApply(item) }
         } catch {
             guard request == job, !Task.isCancelled else { return }
-            imported = false
+            localFile = nil
             failure = YunYuError.message(for: error)
             retryIntent = job.intent
             LogCenter.log("[云屿图库] 下载或导入失败", level: .error)

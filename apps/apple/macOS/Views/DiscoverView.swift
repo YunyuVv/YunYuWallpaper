@@ -26,24 +26,37 @@ struct GalleryPreview: Identifiable {
     }
 }
 
-// DiscoverView：首页只从本地取景，不轮播、不自动请求在线来源。
+/// 发现页展示每日精选，离线或空库时始终保留可实际应用的本地壁纸。
 struct DiscoverView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var featuredID: UUID?
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("reduceVideoPower") private var reduceVideoPower = true
     @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
     @State private var hovered = false
     @State private var visible = false
-    @State private var playingID: UUID?
+    @State private var rotating = false
+    @FocusState private var focusedCard: String?
     @State private var composition: FeaturedComposition?
-    @FocusState private var focused: Bool
-    @State private var search = ""
+    private var store: YunYuCatalogStore { page.store }
+    @State private var day = Date.now
+    @State private var preparedCover: URL?
+    @State private var sample: MediaItem?
+    @State private var artworkFailed = false
+    @State private var onlinePreview: OnlinePreview?
+    @State private var download: DiscoveryDownload?
+    @State private var failure: String?
+    @State private var copies: [String: UUID] = [:]
+    @Query private var favorites: [YunYuFavorite]
+    @Query(WallpaperHistoryView.recent) private var history: [History]
+    private var search: String { page.search }
     @State private var position = ScrollPosition(edge: .top)
     @State private var scrolledPastTop = false
+    let service: YunYuCatalogService
+    let target: YunYuDisplayTarget
+    let displays: [DesktopSummary]
     let items: [MediaItem]
     let busy: Bool
     let onImport: () -> Void
@@ -52,13 +65,22 @@ struct DiscoverView: View {
     let onPreview: (GalleryPreview) -> Void
     var previewOpen = false
     var layout: MainLayout = .standard
+    @State var page = BrowserPage()
+
+    /// 打开工作表时一次性固定顺序、预览模式和版本，避免上次预览的模式残留。
+    private struct OnlinePreview: Identifiable {
+        let selection: YunYuPreview
+        let desktop: Bool
+        let video: Bool
+        var id: String { selection.id }
+    }
 
     /// 两种布局共用通顶主图，搜索结果和减少透明度时保留系统外观。
     private var extendsUnderToolbar: Bool {
         search.isEmpty && !reduceTransparency
     }
 
-    var body: some View {
+    private var content: some View {
         GeometryReader { proxy in
             let inset: CGFloat = proxy.size.width < 600 ? 16 : 26
             let width = max(1, proxy.size.width - inset * 2)
@@ -75,32 +97,11 @@ struct DiscoverView: View {
                             ContentUnavailableView.search(text: search).frame(minHeight: height)
                         } else {
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: 228), spacing: 14)], spacing: 14) {
-                                cards(results, limit: results.count)
+                                cards(results, limit: results.count, section: "search")
                             }.padding(.top, 12)
                         }
-                    } else if !items.isEmpty {
-                        let id = featuredID ?? CurrentWallpaperStore.shared.currentItemID
-                        let index = items.firstIndex { $0.id == id } ?? 0
-                        let pixels = MediaThumbnailRequest.featuredSize(width: proxy.size.width, height: height + topInset, scale: displayScale)
-                        feature(at: index, compact: width < 560 || height < 355, pixels: pixels, topInset: topInset)
-                            .frame(height: height).padding(.top, topInset)
-                            .padding(.horizontal, -inset)
-                        shelf("更多壁纸", Array(items.prefix(7).filter { $0.id != items[index].id }), width: width, promote: true) { onBrowse(.library, nil) }
-                        shelf("我的收藏", items.filter(\.isFavorite), width: width) { onBrowse(.favorites, nil) }
-                        shelf("动态壁纸", items.filter { $0.type == .video }, width: width) { onBrowse(.library, .video) }
                     } else {
-                        welcome.frame(height: height + topInset).padding(.horizontal, -inset)
-                    }
-                    if search.isEmpty && items.count < 4 {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text("在线探索").font(.title2.bold())
-                            let columns = width < 530 ? 1 : 3
-                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: columns), spacing: 16) {
-                                source(.yunyu)
-                                source(.bing)
-                                source(.pexels)
-                            }
-                        }
+                        home(width: width, height: height, inset: inset, topInset: topInset)
                     }
                 }
                 .padding(.horizontal, inset).padding(.bottom, 32)
@@ -108,6 +109,10 @@ struct DiscoverView: View {
             // 缩略图高度由列宽决定。禁止滚动条占位，避免临界高度下滚动区反复变宽、变窄。
             .scrollIndicators(.never, axes: .vertical)
             .scrollPosition($position)
+            .onAppear { if page.offset > 0 { position.scrollTo(y: page.offset) } }
+            .onScrollGeometryChange(for: CGFloat.self) { max(0, $0.contentOffset.y + $0.contentInsets.top).rounded() }
+                action: { _, y in page.offset = y }
+            .onChange(of: search) { position.scrollTo(edge: .top) }
             .onChange(of: layout) {
                 if search.isEmpty { position.scrollTo(edge: .top) }
             }
@@ -128,7 +133,7 @@ struct DiscoverView: View {
         .navigationTitle("发现")
         .toolbarBackgroundVisibility(extendsUnderToolbar && !scrolledPastTop ? .hidden : .automatic, for: .windowToolbar)
         .preference(key: WallpaperBehindToolbar.self, value: extendsUnderToolbar && !scrolledPastTop)
-        .wallpaperSearch(text: $search, prompt: "搜索本地壁纸")
+        .wallpaperSearch(text: $page.search, prompt: "搜索本地壁纸")
         .toolbar {
             Button("导入壁纸", systemImage: "plus", action: onImport)
                 .keyboardShortcut("o", modifiers: .command).help("导入壁纸")
@@ -136,8 +141,139 @@ struct DiscoverView: View {
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
             lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
         }
-        .onChange(of: CurrentWallpaperStore.shared.currentItemID) { featuredID = $1 }
-        .onChange(of: items.first?.id) { _, newID in featuredID = newID }
+        .environment(\.browserPage, page)
+        .environment(\.yunYuFavoriteKeys, Set(favorites.map(\.key)))
+        .environment(\.yunYuArtworkRetry, store.revision)
+    }
+
+    var body: some View {
+        content
+        .onAppear {
+            if items.isEmpty && sample == nil { sample = DiscoverySample.preview() }
+            target.refresh()
+        }
+        .onChange(of: items.first?.id) { oldID, newID in
+            if newID == nil { sample = DiscoverySample.preview() }
+            if let oldID, !items.contains(where: { $0.id == oldID }) { return }
+            if download == nil && onlinePreview == nil && !copies.values.contains(where: { $0 == newID }) {
+                page.featured = newID
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
+            day = .now
+            if download == nil && onlinePreview == nil && !store.loading { store.refresh() }
+        }
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            while !Task.isCancelled {
+                day = .now
+                let next = Calendar.current.dateInterval(of: .hour, for: day)?.end ?? day.addingTimeInterval(3600)
+                do { try await Task.sleep(for: .seconds(max(1, next.timeIntervalSinceNow))) }
+                catch { return }
+            }
+        }
+        .task(id: store.revision) { await store.load(service) }
+        .task(id: download?.id) {
+            guard let download else { return }
+            await applyOnline(download)
+        }
+        .onChange(of: target.screenID) { cancelDownload() }
+        .onChange(of: target.fitMode) { cancelDownload() }
+        .onChange(of: target.selectedIDs) { cancelDownload() }
+        .onChange(of: target.pixelSizes) { cancelDownload() }
+        .onChange(of: search.isEmpty) { _, empty in if !empty { cancelDownload() } }
+        .onDisappear { cancelDownload() }
+        .sheet(item: $onlinePreview) { preview in
+            YunYuDetailView(selection: preview.selection, service: service, onApply: onApply,
+                            target: target, desktop: preview.desktop, preferVideo: preview.video)
+        }
+        .alert("壁纸操作失败", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+            Button("好", role: .cancel) {}
+        } message: { Text(failure ?? "") }
+    }
+
+    /// 首屏与下方分区使用相同的当日顺序，不随窗口宽度变化重新选图。
+    @ViewBuilder private func home(width: CGFloat, height: CGFloat, inset: CGFloat, topInset: CGFloat) -> some View {
+        let works = DiscoverySelection.daily(store.homepage, day: day)
+        let local = items.first { $0.id == page.featured }
+        let work = download?.work ?? DiscoverySelection.selected(in: works, id: page.onlineID,
+            local: local != nil || artworkFailed, offline: store.failure != nil)
+        // 首次展示在线精选前先准备小图。慢网时保留本地操作，手动选图则立即响应。
+        let firstCover = page.onlineID == nil && download == nil ? work?.thumbnailUrl : nil
+        let preparing = firstCover != nil && preparedCover != firstCover
+        let compact = width < 560 || height < 355
+        let selected = local ?? items.first { $0.id == CurrentWallpaperStore.shared.currentItemID } ?? items.first ?? sample
+        Group {
+            if let work, !preparing {
+                onlineFeature(work, works: works, compact: compact, topInset: topInset)
+            } else if let selected {
+                let pixels = MediaThumbnailRequest.featuredSize(width: width + inset * 2, height: height + topInset, scale: displayScale)
+                feature(selected, compact: compact, pixels: pixels, topInset: topInset)
+            } else {
+                welcome
+            }
+        }
+        .frame(height: height).padding(.top, topInset).padding(.horizontal, -inset)
+        .task(id: rotationID(work: work, count: works.count, preparing: preparing)) {
+            guard let work, rotationID(work: work, count: works.count, preparing: preparing) != nil,
+                  let index = works.firstIndex(where: { $0.id == work.id }) else { return }
+            do { try await Task.sleep(for: .seconds(10)) } catch { return }
+            guard !Task.isCancelled else { return }
+            page.onlineID = works[(index + 1) % works.count].id
+        }
+        .task(id: firstCover) {
+            guard let firstCover, firstCover != preparedCover else { return }
+            do {
+                _ = try await YunYuArtwork.thumbnail(firstCover, service: service)
+                try Task.checkCancellation()
+                preparedCover = firstCover
+            } catch {
+                if !Task.isCancelled { artworkFailed = true }
+            }
+        }
+
+        if !works.isEmpty && !preparing { dailyShelf(works, selected: work?.id, width: width) }
+        if store.failure != nil || artworkFailed {
+            HStack {
+                Label(artworkFailed ? "精选封面暂不可用" : "暂时无法更新精选", systemImage: "icloud.slash")
+                Spacer()
+                Button("重试") {
+                    artworkFailed = false
+                    store.refresh()
+                }.disabled(store.loading || download != nil).keyboardShortcut("r", modifiers: .command)
+            }.foregroundStyle(.secondary)
+        }
+        let videos = DesktopFavorites.distinct(items.filter { $0.type == .video })
+        if !preparing, let home = store.homepage {
+            let online = DiscoverySelection.onlineVideos(home, local: videos, source: service.source)
+            let personal = DiscoverySelection.recommendations(home, items: items, favorites: favorites,
+                source: service.source, hour: Calendar.current.component(.hour, from: day))
+            let dailyIDs = Set(works.map(\.id))
+            let picks = personal.filter { !$0.hasVideo && !dailyIDs.contains($0.id) }
+            if !picks.isEmpty { onlineShelf(picks, width: width, video: false) }
+            if !online.isEmpty { onlineShelf(online, width: width, video: true) }
+        }
+        shelf("我的壁纸", items, width: width, promote: true) { onBrowse(.library, nil) }
+        shelf("本地动态", videos, width: width) { onBrowse(.library, .video) }
+        shelf("我的收藏", DesktopFavorites.distinct(items.filter(\.isFavorite)), width: width) { onBrowse(.favorites, nil) }
+        shelf("最近使用", DiscoverySelection.recent(history), width: width) { onBrowse(.recent, nil) }
+        if items.count < 4 && works.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("在线探索").font(.title2.bold())
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: width < 530 ? 1 : 3), spacing: 16) {
+                    source(.yunyu)
+                    source(.bing)
+                    source(.pexels)
+                }
+            }
+        }
+    }
+
+    /// 主图可见且空闲时才安排下一次切换。指针停留、下载、预览或退到后台均取消计时。
+    private func rotationID(work: YunYuWork?, count: Int, preparing: Bool) -> String? {
+        guard rotating, count > 1, visible, !hovered, !preparing, !busy, !reduceMotion, !lowPower,
+              scenePhase == .active, !previewOpen, onlinePreview == nil, download == nil else { return nil }
+        return work?.id
     }
 
     /// 用渐隐遮罩衬托顶部导航，滚动时切换到系统底色，保留标题栏的窗口拖动行为。
@@ -161,93 +297,205 @@ struct DiscoverView: View {
         .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: scrolledPastTop)
     }
 
-    /// 首屏只展示当前素材。按钮命中区留在标题栏下方，视频继续按悬停和节能条件播放。
-    private func feature(at index: Int, compact: Bool, pixels: Int, topInset: CGFloat) -> some View {
-        let item = items[index]
-        let inset: CGFloat = compact ? 18 : 30
-        let leading = layout == .immersive || composition?.titleOnLeft != false
+    /// 本地和内置壁纸都可直接设置，视频只有可见、悬停且节能选项允许时才播放。
+    private func feature(_ item: MediaItem, compact: Bool, pixels: Int, topInset: CGFloat) -> some View {
         let preview = item.type == .video && visible && hovered && scenePhase == .active
-            && !reduceMotion && !reduceVideoPower && !lowPower && !previewOpen
-        return ZStack {
-            Button { show(item) } label: {
-                MediaThumbnailView(item: item, maximumPixelSize: pixels, onComposition: { composition = $0 })
-                    .id(item.id)
-                    .overlay {
-                        if preview, playingID == item.id {
-                            VideoPlayerView(item: item, isMuted: true, insideScrollView: false)
-                                .id(item.id).allowsHitTesting(false)
-                        }
-                    }
-                    .overlay {
-                        LinearGradient(stops: [
-                            .init(color: .clear, location: 0.35),
-                            .init(color: .black.opacity(0.16), location: 0.60),
-                            .init(color: .black.opacity(0.70), location: 1)
-                        ], startPoint: .top, endPoint: .bottom)
-                    }
-                    // 仅向上延长图像，预览按钮的命中范围和悬停视频区域都从工具栏下方开始。
-                    .padding(.top, -topInset)
-                    .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .focused($focused)
-            .accessibilityLabel("预览\(item.fileURL.lastPathComponent)")
-            .onKeyPress(.space) { show(item); return .handled }
-            .onKeyPress(.leftArrow) { step(-1, index); return .handled }
-            .onKeyPress(.rightArrow) { step(1, index); return .handled }
-            .contextMenu {
-                Button("桌面预览", systemImage: "menubar.dock.rectangle") { show(item, desktop: true) }
-                Button("设为壁纸", systemImage: "display") { onApply(item) }.disabled(busy)
-            }
-            if items.count > 1 {
-                HStack {
-                    stepButton(-1, index)
-                    Spacer()
-                    stepButton(1, index)
+            && !reduceMotion && !reduceVideoPower && !lowPower && !previewOpen && onlinePreview == nil
+        let step: ((Int) -> Void)? = items.count > 1 ? { offset in
+            guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
+            rotating = false
+            page.featured = items[(index + offset + items.count) % items.count].id
+        } : nil
+        return DiscoveryHero(title: item.discoveryTitle, summary: Self.summary(for: item),
+                             target: target, displays: displays,
+                             leading: layout == .immersive || composition?.titleOnLeft != false,
+                             compact: compact, topInset: topInset, active: current == item.id, busy: busy,
+                             videoDownload: false, download: nil, cancel: cancelDownload,
+                             preview: { show(item, desktop: $0) }, apply: { onApply(item) }, step: step) {
+            MediaThumbnailView(item: item, maximumPixelSize: pixels, onComposition: { composition = $0 })
+                .id(item.id)
+                .transition(.opacity)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: item.id)
+                .overlay {
+                    if preview { WallpaperHoverVideo(item: item).id(item.id) }
                 }
-                .padding(.horizontal, compact ? 12 : 20)
-                .offset(y: compact ? -46 : -20)
-                .opacity(hovered || focused ? 1 : 0.84)
-            }
-            VStack(alignment: leading ? .leading : .trailing, spacing: 10) {
-                Text(item.fileURL.deletingPathExtension().lastPathComponent)
-                    .font(.custom("Songti SC Bold", fixedSize: compact ? 27 : 38))
-                    .lineLimit(1).truncationMode(.middle)
-                    .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
-                    .allowsHitTesting(false)
-                Text(Self.summary(for: item))
-                    .font(.callout.weight(.medium)).monospacedDigit()
-                    .foregroundStyle(.white.opacity(0.86))
-                    .lineLimit(1).allowsHitTesting(false)
-                HStack(spacing: 10) {
-                    primaryAction("桌面预览", symbol: "display") { show(item, desktop: true) }
-                    favoriteButton(item)
+        } favorite: { favoriteButton(item) }
+        .onHover { hovered = $0 }
+        .onScrollVisibilityChange(threshold: 0.55) { visible = $0 }
+    }
+
+    /// 避免将正在另一块屏幕使用的素材误标为当前目标。
+    private var current: UUID? {
+        DiscoverySelection.current(displays, target: target.screenID)
+    }
+
+    /// 在线作品优先取高清海报，原图和视频只在用户明确点击设置后下载。
+    private func onlineFeature(_ work: YunYuWork, works: [YunYuWork], compact: Bool, topInset: CGFloat) -> some View {
+        let step: ((Int) -> Void)? = works.count > 1 ? { offset in
+            guard let index = works.firstIndex(where: { $0.id == work.id }) else { return }
+            rotating = false
+            page.onlineID = works[(index + offset + works.count) % works.count].id
+        } : nil
+        let active = current != nil && (current == copies[work.id] || items.contains {
+            $0.id == current && $0.catalogKey == service.source + "|" + work.id && ($0.type == .image) == work.hasImage
+        })
+        let type = work.hasImage ? "图片壁纸" : "动态壁纸"
+        return DiscoveryHero(title: work.title, summary: type + "  ·  " + work.categoryName,
+                             target: target, displays: displays, leading: layout == .immersive, compact: compact,
+                             topInset: topInset, active: active, busy: busy, videoDownload: !work.hasImage,
+                             download: download, cancel: cancelDownload, preview: { desktop in
+            onlinePreview = OnlinePreview(selection: YunYuPreview(work, in: works), desktop: desktop, video: false)
+        }, apply: {
+            guard download == nil, !busy, target.screen != nil else { return }
+            page.onlineID = work.id
+            download = DiscoveryDownload(work: work, target: target)
+        }, step: step) {
+            YunYuArtwork(url: work.thumbnailUrl, service: service, poster: work, radius: 0,
+                         onUnavailable: { if download == nil { artworkFailed = true } })
+                .id(work.id)
+                .transition(.opacity)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: work.id)
+                .overlay {
+                    if work.hasVideo && hovered && visible && !previewOpen && onlinePreview == nil && download == nil {
+                        WallpaperHoverVideo(work: work, service: service).id(work.id)
+                    }
                 }
-                .padding(.top, 5)
-            }
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: leading ? .bottomLeading : .bottomTrailing)
-            .padding(inset)
-            if items.count > 1 {
-                pageIndicator(index)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: leading ? .bottomTrailing : .bottomLeading)
-                    .padding(inset)
-            }
+        } favorite: {
+            YunYuFavoriteButton(work: work, service: service, onImage: true, hovered: true)
         }
         .onHover { hovered = $0 }
         .onScrollVisibilityChange(threshold: 0.55) { visible = $0 }
-        // 仅为停留的主图播放一次短预览，离屏、切图和节能状态变化都会撤销任务。
-        .task(id: preview ? item.id : nil) {
-            playingID = nil
-            guard preview else { return }
-            do {
-                try await Task.sleep(for: .milliseconds(650))
-                playingID = item.id
-                try await Task.sleep(for: .seconds(5))
-                playingID = nil
-            } catch { return }
+    }
+
+    /// 推荐和视频分区共用一行卡片，明确区分默认打开的媒体版本。
+    private func onlineShelf(_ works: [YunYuWork], width: CGFloat, video: Bool) -> some View {
+        let columns = min(6, max(1, Int((width + 14) / 213)))
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text(video ? "最新动态" : "为你推荐").font(.title2.bold())
+                Spacer()
+                Button { onBrowse(.yunyu, video ? .video : nil) } label: {
+                    HStack(spacing: 5) {
+                        Text("查看全部")
+                        Image(systemName: "chevron.right").font(.caption)
+                    }
+                }.buttonStyle(.plain).foregroundStyle(.secondary)
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: columns)) {
+                ForEach(works.prefix(columns)) { work in
+                    YunYuWorkTile(work: work, service: service) { selected in
+                        onlinePreview = OnlinePreview(selection: YunYuPreview(selected, in: works), desktop: false, video: video)
+                    }
+                }
+            }
+            .environment(\.preferDynamic, video).disabled(download != nil)
+            .onKeyPress(.leftArrow) { moveOnline(Array(works.prefix(columns)), step: -1) }
+            .onKeyPress(.rightArrow) { moveOnline(Array(works.prefix(columns)), step: 1) }
         }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: hovered)
+    }
+
+    /// 推荐分区的方向键只在本行已显示的作品之间移动。
+    private func moveOnline(_ works: [YunYuWork], step: Int) -> KeyPress.Result {
+        if let next = page.neighbor(works.map { "work:" + $0.id }, step: step) { page.move(to: next) }
+        return .handled
+    }
+
+    /// 只取消当前在线任务，已成功设置的桌面交由系统撤销入口管理。
+    private func cancelDownload() {
+        download?.transfer.cancel()
+        download = nil
+    }
+
+    /// 仅当前请求可回写界面。传输失败保留浏览位置，允许用户重新点击。
+    private func applyOnline(_ request: DiscoveryDownload) async {
+        defer { if download === request { download = nil } }
+        do {
+            try await request.run(service: service, context: context, target: target) { item in
+                guard download === request, !busy else { return }
+                copies[request.work.id] = item.id
+                onApply(item)
+            }
+            if download === request { failure = request.transfer.failure }
+        } catch {
+            guard !Task.isCancelled, download === request else { return }
+            failure = YunYuError.message(for: error)
+            LogCenter.log("[发现] 精选壁纸校验失败", level: .warning)
+        }
+    }
+
+    /// 精选缩略图与主图同步。窄窗横向滚动，选中描边不改变卡片宽度。
+    private func dailyShelf(_ works: [YunYuWork], selected: String?, width: CGFloat) -> some View {
+        let columns = max(2, min(6, Int((width + 14) / 204)))
+        let cell = (width + 14) / CGFloat(columns) - 14
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("今日精选").font(.title2.bold())
+                if works.count > 1 && !reduceMotion && !lowPower {
+                    let label = rotating ? "暂停轮播" : "轮播精选"
+                    Button(label, systemImage: rotating ? "pause.circle" : "play.circle") {
+                        rotating.toggle()
+                        if rotating {
+                            page.featured = nil
+                            page.onlineID = selected ?? works.first?.id
+                            position.scrollTo(edge: .top)
+                        }
+                    }
+                    .buttonStyle(.plain).labelStyle(.iconOnly).help(label).foregroundStyle(.secondary)
+                    .disabled(download != nil)
+                }
+                Spacer()
+                Button { onBrowse(.yunyu, nil) } label: {
+                    HStack(spacing: 5) {
+                        Text("浏览图库")
+                        Image(systemName: "chevron.right").font(.caption)
+                    }
+                }.buttonStyle(.plain).foregroundStyle(.secondary)
+            }
+            ScrollViewReader { reader in
+                ScrollView(.horizontal) {
+                    HStack(spacing: 14) {
+                        ForEach(works) { work in
+                            let chosen = work.id == selected
+                            Button {
+                                rotating = false
+                                page.featured = nil
+                                page.onlineID = work.id
+                                artworkFailed = false
+                                position.scrollTo(edge: .top)
+                            } label: {
+                                YunYuArtwork(url: work.thumbnailUrl, service: service, radius: 10)
+                                    .frame(width: cell)
+                                    .overlay(alignment: .bottomLeading) {
+                                        if work.hasVideo {
+                                            Image(systemName: "play.fill").font(.caption2)
+                                                .frame(width: 23, height: 23).foregroundStyle(.white)
+                                                .background(.black.opacity(0.42), in: .circle).padding(8)
+                                        }
+                                    }
+                                    .overlay {
+                                        if chosen {
+                                            RoundedRectangle(cornerRadius: 13)
+                                                .stroke(Color.accentColor, lineWidth: 2).padding(-3)
+                                        }
+                                    }
+                            }
+                            .buttonStyle(.plain).disabled(download != nil).id(work.id)
+                            .simultaneousGesture(TapGesture(count: 2).onEnded {
+                                onlinePreview = OnlinePreview(selection: YunYuPreview(work, in: works), desktop: false, video: false)
+                            })
+                            .onKeyPress(.space) {
+                                onlinePreview = OnlinePreview(selection: YunYuPreview(work, in: works), desktop: false, video: false)
+                                return .handled
+                            }
+                            .accessibilityLabel(work.title + "，" + work.mediaLabel)
+                            .accessibilityAddTraits(chosen ? .isSelected : [])
+                        }
+                    }.padding(.vertical, 5).padding(.horizontal, 5)
+                }
+                .scrollIndicators(.hidden).padding(.horizontal, -5)
+                .onChange(of: selected) { if let selected { reader.scrollTo(selected) } }
+            }
+        }
     }
 
     /// 只读取库内已有元数据，缺失时省略，切图不触发文件读取或视频解码。
@@ -274,8 +522,8 @@ struct DiscoverView: View {
     /// 收藏与预览在同一位置可用，切换状态时不改变操作区宽度。
     private func favoriteButton(_ item: MediaItem) -> some View {
         Button {
-            item.isFavorite.toggle()
-            try? context.save()
+            do { try DiscoverySample.toggleFavorite(item, in: context) }
+            catch { failure = "无法保存收藏" }
         } label: {
             Label(item.isFavorite ? "取消收藏" : "收藏", systemImage: item.isFavorite ? "heart.fill" : "heart")
                 .foregroundStyle(item.isFavorite ? Color.pink : .white)
@@ -286,34 +534,11 @@ struct DiscoverView: View {
         .help(item.isFavorite ? "取消收藏" : "收藏")
     }
 
-    /// 只展示邻近的七个位置，素材数量增加时也不会为每张壁纸创建一个按钮。
-    private func pageIndicator(_ index: Int) -> some View {
-        let start = min(max(0, index - 3), max(0, items.count - 7))
-        return HStack(spacing: 0) {
-            ForEach(items[start...].prefix(7), id: \.id) { item in
-                let selected = item.id == items[index].id
-                Button { featuredID = item.id } label: {
-                    Capsule().fill(.white.opacity(selected ? 1 : 0.5))
-                        .frame(width: selected ? 15 : 6, height: 6)
-                        .frame(width: 20, height: 34).contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("切换到\(item.fileURL.deletingPathExtension().lastPathComponent)")
-                .accessibilityAddTraits(selected ? .isSelected : [])
-            }
+    /// 内置图预览不预先写入库。已有素材仍沿用本地浏览顺序。
+    private func show(_ item: MediaItem, desktop: Bool) {
+        if let preview = GalleryPreview(item: item, in: items.isEmpty ? [item] : items, desktop: desktop) {
+            onPreview(preview)
         }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: index)
-    }
-
-    /// 预览保留完整浏览顺序，切换主图和进入模拟桌面均不触发壁纸写入。
-    private func show(_ item: MediaItem, desktop: Bool = false) {
-        if let preview = GalleryPreview(item: item, in: items, desktop: desktop) { onPreview(preview) }
-    }
-
-    /// 键盘和按钮使用同一套循环顺序。
-    private func step(_ offset: Int, _ index: Int) {
-        guard !items.isEmpty else { return }
-        featuredID = items[(index + offset + items.count) % items.count].id
     }
 
     /// 对比度固定的主按钮在任意壁纸、窗口失焦和降低透明度时都保留清晰轮廓。
@@ -323,17 +548,6 @@ struct DiscoverView: View {
                 .padding(.horizontal, 16).frame(height: 34)
                 .background(.white.opacity(reduceTransparency ? 1 : 0.94), in: .capsule)
         }.buttonStyle(.plain)
-    }
-
-    /// 两侧翻页按钮各自带有底色，避免浅色图片上看不清方向。
-    private func stepButton(_ offset: Int, _ index: Int) -> some View {
-        let name = offset < 0 ? "上一张" : "下一张"
-        return Button { step(offset, index) } label: {
-            Image(systemName: offset < 0 ? "chevron.left" : "chevron.right")
-                .font(.body.weight(.semibold)).foregroundStyle(.white)
-                .frame(width: 36, height: 36).contentShape(.circle)
-                .background(.black.opacity(reduceTransparency ? 0.86 : 0.32), in: .circle)
-        }.buttonStyle(.plain).accessibilityLabel(name).help(name)
     }
 
     // shelf：只生成首行封面，进入预览后可以连续浏览完整分区。
@@ -353,26 +567,59 @@ struct DiscoverView: View {
                     }.buttonStyle(.plain).foregroundStyle(.secondary)
                 }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: count)) {
-                    cards(collection, limit: count, promote: promote)
+                    cards(collection, limit: count, section: title, promote: promote)
                 }
             }
         }
     }
 
     // cards：分区展示指定数量，搜索页延迟渲染完整结果集。
-    private func cards(_ collection: [MediaItem], limit: Int, promote: Bool = false) -> some View {
+    private func cards(_ collection: [MediaItem], limit: Int, section: String, promote: Bool = false) -> some View {
         ForEach(collection.prefix(limit), id: \.id) { item in
-            Button {
-                if promote {
-                    featuredID = item.id
-                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.22)) { position.scrollTo(edge: .top) }
-                }
-                else if let preview = GalleryPreview(item: item, in: collection) { onPreview(preview) }
-            } label: {
-                MediaCard(item: item, isSelected: false, isGalleryStyle: true)
+            let id = section + item.id.uuidString
+            let open = {
+                if let preview = GalleryPreview(item: item, in: collection) { onPreview(preview) }
             }
-            .buttonStyle(.plain).accessibilityLabel(item.fileURL.lastPathComponent)
+            Button {
+                focusedCard = id
+                page.highlighted = id
+                if promote {
+                    cancelDownload()
+                    rotating = false
+                    page.featured = item.id
+                }
+            } label: {
+                MediaCard(item: item, isSelected: page.highlighted == id || (promote && page.featured == item.id),
+                          isActive: current == item.id, isGalleryStyle: true, isKeyboardFocused: focusedCard == id)
+            }
+            .buttonStyle(.plain).disabled(download != nil).accessibilityLabel(item.discoveryTitle)
+            .focusable().focused($focusedCard, equals: id).focusEffectDisabled()
+            .simultaneousGesture(TapGesture(count: 2).onEnded { open() })
+            .onKeyPress(.space) { open(); return .handled }
+            .onKeyPress(.return) { open(); return .handled }
+            .onKeyPress(.leftArrow) { moveLocal(collection, limit: limit, section: section, step: -1) }
+            .onKeyPress(.rightArrow) { moveLocal(collection, limit: limit, section: section, step: 1) }
+            .contextMenu {
+                Button("大图预览", action: open)
+                Button("设为壁纸") { onApply(item) }
+                Button(item.isFavorite ? "取消收藏" : "收藏") {
+                    do { try DiscoverySample.toggleFavorite(item, in: context) }
+                    catch { failure = "无法保存收藏" }
+                }
+                Button("在访达中显示") { NSWorkspace.shared.activateFileViewerSelecting([item.fileURL]) }
+            }
+            .id(id)
         }
+    }
+
+    /// 分区名参与焦点定位，同一素材同时出现在最近和收藏时不会跳至另一行。
+    private func moveLocal(_ items: [MediaItem], limit: Int, section: String, step: Int) -> KeyPress.Result {
+        let ids = items.prefix(limit).map { section + $0.id.uuidString }
+        guard let next = page.neighbor(ids, step: step) else { return .handled }
+        page.highlighted = next
+        position.scrollTo(id: next)
+        focusedCard = next
+        return .handled
     }
 
     /// 空库保留离线风景，并列提供导入和正式图库入口，不自动下载素材。

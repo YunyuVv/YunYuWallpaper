@@ -30,6 +30,8 @@ targets:
         excludes: [README.md]
       - path: macOS
         excludes: [README.md]
+      - path: ../server/public/hills.jpg
+        buildPhase: resources
     configFiles:
       Debug: macOS/App/Version.xcconfig
       Release: macOS/App/Version.xcconfig

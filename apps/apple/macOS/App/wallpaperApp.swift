@@ -12,7 +12,7 @@ struct wallpaperApp: App {
     @AppStorage("themeMode") private var themeMode = "system" // 主题模式
     @State private var catalog = YunYuCatalogConfiguration()
     @State private var manageLibrary = false
-    @State private var rulesStarted = false // 规则调度是否启动
+
 
     var sharedModelContainer: ModelContainer = { // 共享数据库容器
         let schema = Schema([ // 定义数据模型
@@ -34,16 +34,11 @@ struct wallpaperApp: App {
 
     var body: some Scene { // 主场景
         Window(AppBrand.displayName, id: WindowManager.mainSceneID) { // 主窗口（单实例）
-            ContentView(catalog: catalog, manageLibrary: $manageLibrary) // 主界面
+            ContentView(service: catalog.service, manageLibrary: $manageLibrary) // 主界面
                 .background(MainWindowSceneBridge(onWindowReady: appDelegate.registerMainWindow))
                 .tint(ThemeColor.color(from: themeColorHex)) // 应用主题色
                 .preferredColorScheme(preferredScheme) // 应用主题模式
-                .task { // 启动规则调度
-                    if !rulesStarted { // 避免重复
-                        RuleScheduler.shared.start(container: sharedModelContainer) // 启动调度
-                        rulesStarted = true // 标记启动
-                    }
-                }
+                .task { appDelegate.prepareRules(sharedModelContainer) }
                 .onAppear { // 同步 Dock 图标状态
                     setDockIconHidden(dockIconHidden)
                 }
@@ -74,10 +69,12 @@ struct wallpaperApp: App {
         .windowResizability(.contentSize)
 
         MenuBarExtra(isInserted: $menuBarEnabled) { // 菜单栏
-            MenuBarContentView() // 菜单栏内容
+            MenuBarContentView()
+                .preferredColorScheme(preferredScheme)
         } label: {
             SeasonalMenuBarLabel()
         }
+        .menuBarExtraStyle(.window)
         .modelContainer(sharedModelContainer) // 注入同一数据容器
 
         WindowGroup("监控与诊断", id: "diagnostics") {
@@ -109,6 +106,19 @@ struct wallpaperApp: App {
 // AppDelegate：管理应用启动与 Dock 重开，主窗口代理只作用于已明确注册的主场景。
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var startupContainer: ModelContainer?
+    private var launchedAtLogin: Bool?
+    private var rulesStarted = false
+
+    /// 窗口与系统启动事件的先后顺序不固定，两个条件都就绪才启动一次。
+    func prepareRules(_ container: ModelContainer) {
+        guard !rulesStarted else { return }
+        startupContainer = container
+        guard let launchedAtLogin else { return }
+        rulesStarted = true
+        RuleScheduler.shared.start(container: container, login: launchedAtLogin)
+    }
+
     private var mainWindowDelegate: MainWindowDelegateProxy?
     private var rememberedMainCloseAction: MainCloseAction?
 
@@ -119,6 +129,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // applicationDidFinishLaunching：普通启动显式请求主窗口，不依赖系统是否恢复上次窗口状态。
     func applicationDidFinishLaunching(_ notification: Notification) {
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        launchedAtLogin = event?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
+            || event?.paramDescriptor(forKeyword: keyAELaunchedAsLogInItem)?.booleanValue == true
+        if let startupContainer { prepareRules(startupContainer) }
         SeasonalAtmosphereService.shared.start() // 恢复当前窗口静态围巾开关
         DispatchQueue.main.async { WindowManager.showMainWindow() } // 启动时显式显示，早于建窗的请求由注册阶段接续
     }
