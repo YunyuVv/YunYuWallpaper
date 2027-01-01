@@ -1,13 +1,13 @@
 {
   "latest": {
-    "version": "1.0.0",
-    "build": 10300,
-    "title": "云屿壁纸 1.0.0 发布",
-    "notes": "- 统一顶部导航，可在标准与沉浸模式间切换\n- 云屿图库支持按图片和动态视频筛选\n- 点击放大镜或按 ⌘F 展开搜索，按 Esc 收起\n- 优化壁纸预览、缩略图加载和多显示器选择",
-    "pub_date": "2026-12-30",
-    "download_url": "https://github.com/YunyuVv/YunYuWallpaper/releases/download/v1.0.0/YunYuWallpaper-1.0.0.dmg",
-    "size_bytes": 8585968,
-    "sha256": "d11e670e9ed425dd64345c0759397892865982f58ae841807b52dac93514d59b"
+    "version": "1.0.1",
+    "build": 10301,
+    "title": "云屿壁纸 1.0.1",
+    "notes": "- 多块屏幕可独立播放不同视频，切换壁纸时保留其他屏幕的播放进度\n- 修复菜单栏连续回退和已下载作品的收藏同步\n- 发现页新增精选轮播，图库可调整每行张数，本地壁纸支持方向和分辨率筛选\n- 动态壁纸支持悬停预览，详情可拖动进度、循环播放",
+    "pub_date": "2027-01-01",
+    "download_url": "https://github.com/YunyuVv/YunYuWallpaper/releases/download/v1.0.1/YunYuWallpaper-1.0.1.dmg",
+    "size_bytes": 9816257,
+    "sha256": "464554586058c922ed79a31030f7f6ecc3b4b67fcf6a892a62780241529aeb16"
   },
   "minimum": {
     "version": "1.0.0",

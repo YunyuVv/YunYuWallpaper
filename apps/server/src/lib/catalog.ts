@@ -65,7 +65,7 @@ async function verifyFiles(db: CatalogStore, workSlug: string, master: string, i
 
 /** 完整发布允许更新同规格，追加设备仅插入，沿用其他设备的编号和存储键。 */
 function registerAssets(statements: Statement[], workSlug: string, dbId: number | null,
-  item: Pick<Manifest, "original" | "assets">, now: number, upsert: boolean) {
+  item: { original?: Manifest["original"]; assets: Manifest["assets"] }, now: number, upsert: boolean) {
   for (const a of item.assets) {
     statements.push([`INSERT INTO wallpaper_assets(wallpaper_id,target,role,variant,object_key,mime_type,
       width,height,size_bytes,sha256,duration_ms,video_codec,frame_rate,created_at_ms)
@@ -118,6 +118,36 @@ export async function addTarget(db: CatalogStore, data: z.infer<typeof targetIma
   registerAssets(statements, data.id, data.db_id, data, now, false);
   await commitAssets(db, statements);
   return { id: data.id, target: data.target, status: work.status, asset_count: data.assets.length };
+}
+
+/** 给旧桌面视频追加一份短片，核对原片摘要和上传对象。版本检查与插入在同一事务内完成。 */
+export async function addVideoPreview(db: CatalogStore, data: {
+  id: string; db_id: number; updated_at_ms: number; video_sha256: string; preview: Manifest["assets"][number];
+}) {
+  const { id, db_id, updated_at_ms, video_sha256, preview } = data;
+  const [work] = await db.query(["SELECT id FROM wallpapers WHERE id=? AND slug=? AND updated_at_ms=?",
+    db_id, id, updated_at_ms]);
+  if (!work) throw new ApiError(409, "作品已变化，请刷新");
+  const assets = await db.query<{ target: string; role: string; sha256: string }>(
+    ["SELECT target,role,sha256 FROM wallpaper_assets WHERE wallpaper_id=?", db_id]);
+  if (assets.length >= 40) throw new ApiError(400, "作品资源不能超过 40 项");
+  const desktop = assets.filter(a => a.target === "desktop");
+  if (!desktop.some(a => a.role === "video" && a.sha256 === video_sha256))
+    throw new ApiError(409, "原片与当前桌面视频不一致");
+  if (desktop.some(a => a.role === "video_preview")) throw new ApiError(409, "已有预览片，请刷新");
+  if (assets.some(a => a.role === "video" && a.sha256 === preview.sha256))
+    throw new ApiError(400, "不能用原片作为预览片");
+  const info = await db.head(false, assetKey(id, preview));
+  if (!info || info.size !== preview.size_bytes || info.mime !== preview.mime_type || info.sha256 !== preview.sha256)
+    throw new ApiError(409, "预览片不存在或文件信息不符");
+  const now = Math.max(Date.now(), updated_at_ms + 1);
+  const statements: Statement[] = [[`UPDATE wallpapers SET updated_at_ms=CASE
+    WHEN updated_at_ms=? AND NOT EXISTS (SELECT 1 FROM wallpaper_assets WHERE wallpaper_id=?
+      AND target='desktop' AND role='video_preview')
+    THEN CAST(? AS BIGINT) ELSE NULL END WHERE slug=? AND id=?`, updated_at_ms, db_id, now, id, db_id]];
+  registerAssets(statements, id, db_id, { assets: [preview] }, now, false);
+  await commitAssets(db, statements);
+  return { id, asset_count: 1 };
 }
 
 /** 同一 slug 的清单代表全部设备，重新发布时保留作品创建时间和首次发布时间。 */

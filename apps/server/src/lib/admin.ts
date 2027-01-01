@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { ApiError, addTarget, assetUrl, publish, retireAssets } from "./catalog.ts";
+import { ApiError, addTarget, addVideoPreview, assetUrl, publish, retireAssets } from "./catalog.ts";
 import type { CatalogStore, Statement } from "./database";
-import { manifest, slug, target, targetImages, type Manifest } from "./manifest.ts";
+import { asset, manifest, slug, target, targetImages, type Manifest } from "./manifest.ts";
 
 const kinds = z.enum(["categories", "tags", "collections"]);
 const status = z.enum(["draft", "published", "archived"]);
@@ -23,6 +23,16 @@ export const mutation = z.discriminatedUnion("action", [
     visible: z.boolean(), order: z.int().min(-99999).max(99999), description: manifest.shape.description }),
   z.strictObject({ action: z.literal("removeGroup"), kind: kinds, id: slug }),
 ]);
+
+/** 补片只开放给登录的网页后台，不改变 Agent 写入协议。 */
+const webMutation = z.union([mutation, z.strictObject({
+  action: z.literal("addVideoPreview"), id: slug, ...version,
+  video_sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  preview: asset.refine(a => a.target === "desktop" && a.role === "video_preview" && a.variant === "p720" &&
+    a.mime_type === "video/mp4" && a.video_codec === "avc" && a.size_bytes <= 2 * 1024 * 1024 &&
+    Math.max(a.width, a.height) <= 1280 && Math.min(a.width, a.height) <= 720 &&
+    a.duration_ms !== undefined && a.duration_ms <= 6100, "仅支持轻量静音视频预览片"),
+})]);
 
 /** 受限表名与反向关联均由服务端指定。 */
 export type Kind = z.infer<typeof kinds>;
@@ -98,7 +108,8 @@ async function organizeWork(db: CatalogStore, data: z.infer<typeof organize>) {
 
 /** 创建作品核对完整清单，日常编辑只更新资料和关联，避免误删其他终端文件。 */
 export async function changeLibrary(db: CatalogStore, raw: unknown) {
-  const data = mutation.parse(raw);
+  const data = webMutation.parse(raw);
+  if (data.action === "addVideoPreview") return addVideoPreview(db, data);
   if (data.action === "addTarget") return addTarget(db, data);
   if (data.action === "organize") return organizeWork(db, data);
   if (data.action === "checkImages") {

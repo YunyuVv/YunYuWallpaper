@@ -685,6 +685,40 @@ test("Agent 只读查询不签名，草稿权限无法上架、改动已公开�
     updated_at_ms: published.updated_at_ms, tags: [], collections: [], category: "nature" }, write), { status: 403 });
 });
 
+test("旧视频补片只追加合格预览，保留原件、状态与所有既有资源，并拒绝过期提交", async t => {
+  const db = fixture(t);
+  db.upload(item);
+  await publish(db, item);
+  const before = db.sql.prepare("SELECT * FROM wallpapers").get();
+  const assets = db.sql.prepare("SELECT * FROM wallpaper_assets ORDER BY id").all();
+  const preview = { ...video, role: "video_preview", variant: "p720", width: 1280, height: 720,
+    sha256: "b".repeat(64), video_codec: "avc" };
+  const command = { action: "addVideoPreview", id: item.slug, db_id: before.id,
+    updated_at_ms: before.updated_at_ms, video_sha256: video.sha256, preview };
+  await assert.rejects(changeLibrary(db, command), /预览片不存在/);
+  await assert.rejects(changeLibrary(db, { ...command, video_sha256: "c".repeat(64) }), /原片与当前/);
+  await assert.rejects(changeLibrary(db, { ...command, preview: { ...preview, sha256: video.sha256 } }), /不能用原片/);
+  for (const invalid of [{ role: "video" }, { width: 1920 }, { size_bytes: 2097153 }, { duration_ms: 9000 }, { target: "phone" }]) {
+    await assert.rejects(changeLibrary(db, { ...command, preview: { ...preview, ...invalid } }), { name: "ZodError" });
+  }
+  db.upload({ ...item, assets: [preview] });
+  await assert.rejects(agentCommand(db, command, new Set(["wallpaper:read", "wallpaper:write", "wallpaper:publish"])),
+    { name: "ZodError" });
+  await changeLibrary(db, command);
+  const after = db.sql.prepare("SELECT * FROM wallpapers").get();
+  assert.ok(after.updated_at_ms > before.updated_at_ms);
+  assert.deepEqual({ ...after, updated_at_ms: before.updated_at_ms }, { ...before });
+  assert.deepEqual(db.sql.prepare("SELECT * FROM wallpaper_assets WHERE role<>'video_preview' ORDER BY id").all(), assets);
+  assert.equal(db.sql.prepare("SELECT sha256 FROM wallpaper_assets WHERE role='video_preview'").get().sha256, preview.sha256);
+  const publicWork = await detail(db, item.slug, new URLSearchParams("target=desktop"), base);
+  const clip = publicWork.assets.find(a => a.role === "video_preview");
+  assert.equal(clip.sha256, preview.sha256);
+  assert.match(clip.url, /video_preview\/p720-/);
+  assert.notEqual(clip.url, publicWork.assets.find(a => a.role === "video").url);
+  await assert.rejects(changeLibrary(db, command), { status: 409 });
+  await assert.rejects(changeLibrary(db, { ...command, updated_at_ms: after.updated_at_ms }), /已有预览片/);
+});
+
 /** 以当前数据库版本制作仅含一个设备的静态追加命令。 */
 function targetCommand(db, target, digit) {
   const { id: db_id, updated_at_ms } = db.sql.prepare("SELECT id,updated_at_ms FROM wallpapers WHERE slug='hills'").get();

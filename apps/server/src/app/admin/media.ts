@@ -1,3 +1,4 @@
+import { encodePreview } from "./video-preview";
 import { dominantColor, imageSlug, imageSpecs } from "../../../../../packages/media-processing/image.mjs";
 import { request } from "./shared";
 import type { Manifest } from "@/lib/manifest";
@@ -35,6 +36,31 @@ async function render(source: CanvasImageSource, width: number, height: number, 
   return { blob, meta, color };
 }
 
+/** 新上传和旧视频补片复用编码与成品检查，始终以压缩后的实际规格登记。 */
+async function makePreview(input: import("mediabunny").Input, width: number, height: number, fps: number) {
+  const clip = await encodePreview(input, width, height, fps);
+  if (!clip) return;
+  const { blob, ...spec } = clip;
+  const meta: Resource = { ...await describe(blob), ...spec, role: "video_preview",
+    target: "desktop", variant: "p720", video_codec: "avc" };
+  return { blob, meta };
+}
+
+/** 只读取管理员选择的原片，摘要匹配后再编码。上传流程不发送原片或重新生成封面。 */
+export async function prepareExistingPreview(file: File, videos: Resource[]) {
+  if (!videos.some(a => a.size_bytes === file.size)) throw new Error("请选择该作品的原视频文件");
+  const hash = (await describe(file)).sha256;
+  const source = videos.find(a => a.sha256 === hash);
+  if (!source?.frame_rate) throw new Error("所选文件与原视频不一致");
+  const { Input, BlobSource, MP4, WEBM, QTFF } = await import("mediabunny");
+  const input = new Input({ source: new BlobSource(file), formats: [MP4, WEBM, QTFF] });
+  try {
+    const clip = await makePreview(input, source.width, source.height, source.frame_rate);
+    if (!clip) throw new Error("当前浏览器无法生成预览片，请检查视频编码支持");
+    return { ...clip, hash };
+  } finally { input.dispose(); }
+}
+
 /** 仅在选择视频时加载容器解析器，读取真实轨道参数并截取静态封面。 */
 async function processVideo(file: File, original: Manifest["original"]) {
   const { Input, BlobSource, MP4, WEBM, QTFF } = await import("mediabunny");
@@ -61,7 +87,12 @@ async function processVideo(file: File, original: Manifest["original"]) {
     const cover = await render(video, width, height, 1600, "video_cover");
     const meta: Resource = { ...original, target: "desktop", role: "video", variant: "original", width, height,
       duration_ms: Math.max(1, Math.round(duration * 1000)), video_codec: codec, frame_rate: +fps.toFixed(3) };
-    return { color: thumb.color, resources: [thumb, cover, { blob: file, meta }] };
+    const resources: Prepared["resources"] = [thumb, cover];
+    // 缺少硬件编码、格式不兼容或预览超时时仍允许上传原片和封面，编辑器明确提示降级。
+    const clip = await makePreview(input, width, height, fps).catch(() => undefined);
+    if (clip) resources.push(clip);
+    resources.push({ blob: file, meta });
+    return { color: thumb.color, resources };
   } finally {
     input.dispose();
     video.removeAttribute("src");

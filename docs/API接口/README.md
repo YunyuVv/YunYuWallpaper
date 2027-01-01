@@ -59,7 +59,9 @@ curl -fsS 'http://localhost:16666/api/v1/wallpapers/summer-breeze?target=desktop
 | `GET /admin/api/database` | 只读浏览当前库。可选 `table`（默认 wallpapers）、`page`（从 1 开始）、`size`（20、50、100，默认 20）。返回 `tables`、`table`、`columns`、`rows`、`total`、`page`、`pages` 和 `size`。越界页回到末页，空表保留列名。未登录返回 401，表不存在返回 404 |
 | `GET /admin/api/library` | 可选 `q`、`status`、`category`、`type`（image 或 video）、`target`（desktop、phone、tablet）、`page`。类型和设备须命中同一成品。每页 24 件，按 `updated_at_ms` 倒序，返回作品、分组、全库状态计数、匹配数及页数 |
 | `PUT /admin/api/upload` | 二进制文件，`X-Yunyu-File` 为包含 `id`、`meta` 的 JSON。服务端根据文件或分发规格选择存储位置和对象键，文件长度与摘要必须一致 |
-| `POST /admin/api/library` | `action` 支持 `create`、`edit`、`addTarget`、`replace`、`delete`、`changeStatus`、`saveGroup`、`removeGroup`、`checkImages`、`organize`，处理作品、分组、查重与增量整理 |
+| `POST /admin/api/library` | `action` 支持 `create`、`edit`、`addTarget`、`addVideoPreview`、`replace`、`delete`、`changeStatus`、`saveGroup`、`removeGroup`、`checkImages`、`organize`，处理作品、分组、查重与增量整理 |
+
+仅在网页登录后可给旧桌面视频补片。先用 `PUT /admin/api/upload` 上传短片，再向 `POST /admin/api/library` 发送 `action` 为 `addVideoPreview` 的对象，包含 `id`、`db_id`、`updated_at_ms`、当前桌面成品的 `video_sha256` 和单个 `preview` 规格。要求为 `desktop/video_preview/p720`、H.264 MP4、最长 6100 毫秒、最大 2 MiB、长短边分别不超过 1280 和 720。成功返回 `id` 和 `asset_count`。版本过期、原片不匹配、短片已存在或存储核验失败返回 409。Agent 接口不接受此操作。
 
 追加设备版本时，先沿用作品 slug 上传新设备的原件和静态规格，再向 `POST /admin/api/library` 或 `POST /api/v1/agent/library` 提交 `action: "addTarget"`。必传顶层字段 `id`（作品 slug）、`db_id`、`updated_at_ms`、`target`、`original`（File）和 `assets`（带 target 的 Asset 数组）。只接受该设备的一张 thumbnail、至少一张 image 和可选 preview。规格不可重复，追加后整件作品最多 40 项。不传作品资料、分组或状态。返回 `id`、`target`、当前 `status` 和新增的 `asset_count`。设备已存在、版本过期或文件核验失败返回 409。已上架作品追加后新设备立即沿用原有可见性。详见[增量命令](Agent后台管理.md#为已有作品添加设备版本)。
 

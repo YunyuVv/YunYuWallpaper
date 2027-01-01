@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ImagePlus, Plus, Upload } from "lucide-react";
 import type { Group, Kind, Library, Work } from "@/lib/admin";
 import type { Manifest } from "@/lib/manifest";
-import { prepare, transfer, type Prepared } from "./media";
+import { prepare, prepareExistingPreview, transfer, type Prepared } from "./media";
 import { devices, groups, message, Modal, options, request, sources, usePreference } from "./shared";
 
 /** 对话框成功提交后统一刷新图库。 */
@@ -108,6 +108,27 @@ export function Editor({ work, library, done, close, many, addDevice }: Actions 
   const categorySlug = useRef("");
   const staticOnly = work && work.assets.every(a => ["image", "preview", "thumbnail"].includes(a.role));
   const replaceable = staticOnly && new Set(work.assets.map(a => a.target)).size === 1;
+  const videos = work?.assets.filter(a => a.target === "desktop" && a.role === "video") ?? [];
+  const needsPreview = videos.length > 0 && !work?.assets.some(a => a.target === "desktop" && a.role === "video_preview");
+
+  /** 针对当前版本补片，已上架的作品需明确确认后才上传和登记。 */
+  async function appendPreview(original: File) {
+    if (!work || !needsPreview || busy) return;
+    if (modified) { setError("请先保存资料修改，再补充预览片"); return; }
+    if (!confirm("为「" + work.title + "」补充视频预览片？" +
+        (work.status === "published" ? "此作品已上架，预览片将同步公开。" : ""))) return;
+    setBusy("正在生成预览片…");
+    setError("");
+    try {
+      const { meta, blob, hash } = await prepareExistingPreview(original, videos);
+      setBusy("正在上传预览片…");
+      await request("upload", "PUT", { id: work.id, meta }, blob);
+      await request("library", "POST", { action: "addVideoPreview", id: work.id, db_id: work.db_id,
+        updated_at_ms: work.updated_at_ms, video_sha256: hash, preview: meta });
+      done("已补充视频预览片");
+    } catch (e) { setError(message(e)); setBusy(""); }
+  }
+
   /** 删除仅限草稿和已下架静态作品，带上当前版本防止删除刚被修改的记录。 */
   async function remove() {
     if (!work || !confirm("删除「" + work.title + "」及其分发记录？私有母版会保留。")) return;
@@ -126,7 +147,7 @@ export function Editor({ work, library, done, close, many, addDevice }: Actions 
   }
   /** 文件变化后重建全部规格，不沿用旧摘要。 */
   async function select(next: File) {
-    setBusy("正在读取文件…");
+    setBusy(next.type.startsWith("video/") ? "正在生成视频预览…" : "正在读取文件…");
     setError("");
     setPrepared(undefined);
     setFile(undefined);
@@ -208,13 +229,25 @@ export function Editor({ work, library, done, close, many, addDevice }: Actions 
         <section className="file">
           <Preview file={file} work={file || adding ? undefined : work} />
           {prepared && <Specs asset={prepared.resources.at(-1)!.meta} color={prepared.color} />}
-          {prepared && prepared.resources.length > 3 && <small className="specs">{prepared.resources
+          {prepared && file?.type.startsWith("video/") && <small className="specs">
+            {prepared.resources.some(r => r.meta.role === "video_preview") ? "已生成静音预览片" : "未生成预览片，仍可上传原片和封面"}
+          </small>}
+          {prepared && prepared.resources.length > 3 && file?.type.startsWith("image/") && <small className="specs">{prepared.resources
             .filter(r => r.meta.role === "image").map(r => r.meta.variant.replace("x", " × ")).join(" · ")}</small>}
           {(!work || replaceable || adding) && <label className={file || (work && !adding) ? "replace" : "drop"} onDragOver={e => e.preventDefault()}
             onDrop={e => { e.preventDefault(); choose(e.dataTransfer.files); }}>
             {file || (work && !adding) ? <><Upload />{file ? "重新选择" : "替换图片"}</> : <><ImagePlus /><strong>选择或拖入壁纸</strong><small>{adding ? "静态图片" : "图片或视频"} · 最大 32 MiB</small></>}
             <input type="file" multiple={!work} disabled={!!busy} accept={"image/jpeg,image/png,image/avif,image/webp" + (work ? "" : ",video/mp4,video/webm,video/quicktime")}
               onChange={e => { choose(e.target.files); e.target.value = ""; }} />
+          </label>}
+          {needsPreview && !adding && <label className="replace">
+            <Upload />选择原视频补充预览片
+            <input type="file" disabled={!!busy} accept="video/mp4,video/quicktime,video/webm"
+              onChange={e => {
+                const original = e.target.files?.[0];
+                e.target.value = "";
+                if (original) void appendPreview(original);
+              }} />
           </label>}
           {work && !file && !adding && available.length > 0 && <button type="button" className="bordered"
             disabled={!!busy} onClick={() => {
