@@ -146,7 +146,24 @@ struct DiscoverView: View {
         .environment(\.yunYuArtworkRetry, store.revision)
     }
 
-    var body: some View {
+    /// 将定时任务从视图表达式中分离，避免 Release 构建同时推断计时和整段视图的泛型。
+    private func refreshOnHour() async {
+        guard scenePhase == .active else { return }
+        while !Task.isCancelled {
+            let now = Date.now
+            day = now
+            let hourEnd = Calendar.current.dateInterval(of: .hour, for: now)?.end
+            let delay: TimeInterval = hourEnd?.timeIntervalSince(now) ?? 3600
+            do {
+                try await Task.sleep(for: Duration.seconds(max(1.0, delay)))
+            } catch {
+                return
+            }
+        }
+    }
+
+    /// 素材和日期变化只更新发现页内容，与下载目标及预览弹窗的状态分开处理。
+    private var discoveryContent: some View {
         content
         .onAppear {
             if items.isEmpty && sample == nil { sample = DiscoverySample.preview() }
@@ -163,16 +180,12 @@ struct DiscoverView: View {
             day = .now
             if download == nil && onlinePreview == nil && !store.loading { store.refresh() }
         }
-        .task(id: scenePhase) {
-            guard scenePhase == .active else { return }
-            while !Task.isCancelled {
-                day = .now
-                let next = Calendar.current.dateInterval(of: .hour, for: day)?.end ?? day.addingTimeInterval(3600)
-                do { try await Task.sleep(for: .seconds(max(1, next.timeIntervalSinceNow))) }
-                catch { return }
-            }
-        }
+        .task(id: scenePhase) { await refreshOnHour() }
         .task(id: store.revision) { await store.load(service) }
+    }
+
+    var body: some View {
+        discoveryContent
         .task(id: download?.id) {
             guard let download else { return }
             await applyOnline(download)
