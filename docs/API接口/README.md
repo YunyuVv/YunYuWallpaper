@@ -7,6 +7,8 @@
 | 方法和路径 | 用途 | 调用条件 |
 | --- | --- | --- |
 | `GET /api/v1/health` | 服务进程存活检查 | 不检查数据库或 R2 连通性 |
+| `GET /api/v1/config?platform=web` | 仅返回该平台可公开的生效值，如 `{"customer_support":{"enabled":true}}`，无适用项返回 `{}` | 必须传一个 `web`、`macos`、`windows`、`ios` 或 `android`。无需登录，无缓存，平台错误返回 400 |
+| `GET /api/v1/support` | 返回在线客服开关，例如 `{"web":true,"macos":false}` | 无需登录，无缓存。读取失败返回 503 |
 | `GET /api/v1/home` | 聚合首页精选、最新、分类与专题 | 只传 `target` |
 | `GET /api/v1/categories` | 分类、封面和作品数量 | 必传 `target`，可选 `limit`、`cursor` |
 | `GET /api/v1/collections` | 专题、简介、封面和作品数量 | 必传 `target`，可选 `limit`、`cursor` |
@@ -56,6 +58,9 @@ curl -fsS 'http://localhost:16666/api/v1/wallpapers/summer-breeze?target=desktop
 | --- | --- |
 | `POST /admin/api/session` | JSON 提交 `password`，成功设置 HttpOnly、SameSite=Strict Cookie，生产模式加 Secure。会话 8 小时，同一时间一个有效会话，5 分钟最多尝试 10 次 |
 | `DELETE /admin/api/session` | 撤销当前会话并清除 Cookie |
+| `GET /admin/api/config` | 返回 `items`，包含已注册配置的基本信息、默认值、平台覆盖、适用平台、校验定义和版本 |
+| `POST /admin/api/config` | 只接收 `config_key`、`version`、`default_value`、`platform_values`，成功返回更新后的配置。值错误返回 400，未注册返回 404，版本冲突返回 409 和 `CONFIG_CONFLICT`。见[示例](../知识库/跨端/系统配置.md) |
+| `POST /admin/api/support` | 同源管理员一次修改一个平台，例如 `{"platform":"macos","enabled":true}`。只接受 `web`、`macos` 和布尔值，返回最新的两个开关 |
 | `GET /admin/api/database` | 只读浏览当前库。可选 `table`（默认 wallpapers）、`page`（从 1 开始）、`size`（20、50、100，默认 20）。返回 `tables`、`table`、`columns`、`rows`、`total`、`page`、`pages` 和 `size`。越界页回到末页，空表保留列名。未登录返回 401，表不存在返回 404 |
 | `GET /admin/api/library` | 可选 `q`、`status`、`category`、`type`（image 或 video）、`target`（desktop、phone、tablet）、`page`。类型和设备须命中同一成品。每页 24 件，按 `updated_at_ms` 倒序，返回作品、分组、全库状态计数、匹配数及页数 |
 | `PUT /admin/api/upload` | 二进制文件，`X-Yunyu-File` 为包含 `id`、`meta` 的 JSON。服务端根据文件或分发规格选择存储位置和对象键，文件长度与摘要必须一致 |

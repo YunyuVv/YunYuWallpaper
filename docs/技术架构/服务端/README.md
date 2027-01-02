@@ -25,7 +25,7 @@
 | [src/lib/discovery.ts](../../../apps/server/src/lib/discovery.ts) | 分类、专题、专题分页和首页聚合。复用公开作品投影与分发地址校验 |
 | [src/lib/manifest.ts](../../../apps/server/src/lib/manifest.ts) 与 [catalog.ts](../../../apps/server/src/lib/catalog.ts) | 前者定义作品清单、分发规格和对象键，后者负责发布事务、公开查询、分页和 URL 生成 |
 | [src/lib/database.ts](../../../apps/server/src/lib/database.ts) 与 [r2.ts](../../../apps/server/src/lib/r2.ts) | `CatalogStore` 提供查询、批量事务和对象元数据读取。网页写桶由[上传路由](../../../apps/server/src/app/admin/api/upload/route.ts)选择绑定或 S3 客户端 |
-| [db/](../../../apps/server/db/README.md) | 0001 建立图库与公开视图，0002 增加单管理员会话，0003 分别为 [D1](../../../apps/server/db/migrations/0003_numeric_ids.sql) 和 [PostgreSQL](../../../apps/server/db/postgres/0003_numeric_ids.sql) 引入自增主键，双方共用 [0004](../../../apps/server/db/migrations/0004_image_sources.sql) 记录母版和待清理文件。构建和启动都不自动迁移 |
+| [db/](../../../apps/server/db/README.md) | 0001 建立图库与公开视图，0002 增加单管理员会话，0003 分别为 [D1](../../../apps/server/db/migrations/0003_numeric_ids.sql) 和 [PostgreSQL](../../../apps/server/db/postgres/0003_numeric_ids.sql) 引入自增主键，双方共用 [0004](../../../apps/server/db/migrations/0004_image_sources.sql) 记录母版和待清理文件。0005 初始化客服开关，0006 将现有开关迁入统一配置表。构建和启动都不自动迁移 |
 | [tests/catalog.test.mjs](../../../apps/server/tests/catalog.test.mjs) | Node 测试使用内存 SQLite 和模拟对象元数据，覆盖登录、文件校验、关联、可见性、分页与事务回滚 |
 
 ## 运行环境
@@ -48,7 +48,15 @@
 
 工具通过 `PUBLISH_TOKEN` 调用 `POST /api/v1/admin/wallpapers`。同一 slug 会替换全部设备的资源登记，保留作品编号、创建时间和首次发布时间。同一设备、用途、规格沿用原有资源编号，删除清单未保留的规格。调整清单或 R2 客户端路径时同步核对仓库根目录的 `tools/publish/index.mjs`，该工具直接导入服务端的 `manifest.ts` 和 `r2.ts`。
 
+## 系统配置
+
+[配置列表](../../../apps/server/src/app/admin/config/page.tsx)和[编辑器](../../../apps/server/src/app/admin/config/editor.tsx)通过[管理路由](../../../apps/server/src/app/admin/api/config/route.ts)按版本保存。`system_config` 每个键一行。[服务端注册表](../../../apps/server/src/lib/system-config.ts)控制字段、适用平台和公开范围。[值校验与合并](../../../apps/server/src/lib/config-values.ts)由表单预览和[公开路由](../../../apps/server/src/app/api/v1/config/route.ts)复用。网站请求 `platform=web`，Mac 请求 `platform=macos`，均只获得当前平台的公开生效值。详见[扩展流程](../../知识库/跨端/系统配置.md)及[专项测试](../../../apps/server/tests/system-config.test.mjs)。
+
 ## 访客网站
+
+[根布局](../../../apps/server/src/app/layout.tsx)通过 [SupportGate](../../../apps/server/src/app/support-gate.tsx) 和[客户端开关逻辑](../../../apps/server/src/lib/support-client.ts)决定是否挂载 Knocket。访客和管理页面使用同一个 Next.js Script 实例。首次未开启时不请求 SDK，切回标签页时按开关更新已载入的组件。
+
+[系统设置](../../../apps/server/src/app/admin/support-settings.tsx)通过[同源管理接口](../../../apps/server/src/app/admin/api/support/route.ts)一次更新一个平台。[旧版查询](../../../apps/server/src/app/api/v1/support/route.ts)和快捷开关复用[客服适配](../../../apps/server/src/lib/customer-support.ts)，读写同一条系统配置，独立于作品和上传逻辑。见[接入说明](../../知识库/跨端/Knocket在线客服.md)和[专项测试](../../../apps/server/tests/customer-support.test.mjs)。
 
 路由组 `(web)` 不进入 URL。网站、管理后台和服务共享构建，默认使用本站数据源。首页、列表、分类、专题和作品详情按请求渲染。本站模式直接复用图库查询，外部模式由服务端请求配置的公开接口。首屏与页面元数据在单次请求中复用查询，展示详情排除临时成品链接。搜索和翻页在浏览器调用公开列表，不带管理 Cookie。切换条件时取消旧请求，预览加载失败时回退到缩略图。
 

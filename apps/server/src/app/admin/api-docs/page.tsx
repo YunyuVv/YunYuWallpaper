@@ -5,6 +5,8 @@ export const metadata = { title: "图库 API · 云屿壁纸" };
 /** 文档按调用方分组，只给无副作用的公开查询提供直接访问入口。 */
 const endpoints = [
   ["GET", "/api/v1/health", "检查服务进程，不检查数据库或存储。", "/api/v1/health"],
+  ["GET", "/api/v1/config", "按 platform 获取公开生效配置。必填 web、macos、windows、ios 或 android 之一。", "/api/v1/config?platform=macos"],
+  ["GET", "/api/v1/support", "兼容旧版，获取网站与 macOS 的在线客服开关。", "/api/v1/support"],
   ["GET", "/api/v1/home", "按 target 获取首页精选、最新上架、分类及专题。", "/api/v1/home?target=desktop"],
   ["GET", "/api/v1/categories", "按 target 分页查看有可下载壁纸的分类、封面及作品数。", "/api/v1/categories?target=desktop"],
   ["GET", "/api/v1/collections", "按 target 分页查看可见专题、封面及作品数。", "/api/v1/collections?target=desktop"],
@@ -19,6 +21,9 @@ const endpoints = [
 ] as const;
 
 const management = [
+  ["GET", "/admin/api/config", "读取已注册配置的默认值、平台覆盖、表单定义和版本。"],
+  ["POST", "/admin/api/config", "提交 config_key、version、default_value 和 platform_values。版本冲突返回 409，重新读取后再编辑。"],
+  ["POST", "/admin/api/support", "更新一个平台的客服开关。platform 为 web 或 macos，enabled 为布尔值。返回保存后的双端状态。"],
   ["POST", "/admin/api/session", "提交 JSON 字段 password，成功后保存会话 Cookie。新登录会替换旧会话。"],
   ["GET", "/admin/api/database", "只读查看当前数据库的表与记录。table 默认为 wallpapers，page 从 1 开始，size 可选 20、50、100。返回表名列表、列名、当页记录和总数，凭据字段已隐藏。"],
   ["GET", "/admin/api/library", "按 q、category、status、type（image 或 video）、target 组合筛选。q 搜标题，q=%231 精确查找编号 #1。作品和分组的 db_id 为数字编号，id 为 slug。类型和设备须匹配同一成品。page 从 1 开始，每页 24 件，按 updated_at_ms 倒序。"],

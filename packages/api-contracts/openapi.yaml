@@ -21,6 +21,49 @@ paths:
                     const: ok
               example:
                 status: ok
+  /api/v1/config:
+    get:
+      operationId: getPlatformConfig
+      summary: 读取指定平台合并后的公开配置
+      parameters:
+        - name: platform
+          in: query
+          required: true
+          schema: { type: string, enum: [macos, web, windows, ios, android] }
+      responses:
+        '200':
+          description: 无需登录，不缓存。仅含该平台适用的公开项，没有匹配项时返回空对象。
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  customer_support:
+                    type: object
+                    description: 仅网站和 macOS 支持在线客服
+                    required: [enabled]
+                    properties:
+                      enabled: { type: boolean }
+              example: { customer_support: { enabled: true } }
+        '400': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/v1/support:
+    get:
+      operationId: getSupportVisibility
+      summary: 获取各平台在线客服入口的显示状态
+      responses:
+        '200':
+          description: 无需登录，不缓存。长期开启的客户端重新回到前台时可刷新。
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [web, macos]
+                properties:
+                  web: { type: boolean, description: 网站所有页面 }
+                  macos: { type: boolean, description: Mac 更多和帮助菜单 }
+              example: { web: true, macos: true }
+        '503': { $ref: '#/components/responses/Error' }
   /api/v1/home:
     get:
       operationId: getHome

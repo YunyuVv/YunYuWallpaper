@@ -16,7 +16,7 @@ pnpm --filter @wallpaper/server exec wrangler d1 migrations apply DB --local
 pnpm dev:server
 ```
 
-后续从仓库根目录运行 `pnpm dev:server`，固定监听 `127.0.0.1:16666`。访问[壁纸网站](http://localhost:16666/)无需登录。网站默认与后台使用同一套数据，可单独[切换网页图库](#网页图库地址)，公开页面只列出已发布且分类可见的桌面作品。管理时打开 [http://localhost:16666/admin](http://localhost:16666/admin)，输入 `apps/server/.env.development.local` 中的 `ADMIN_PASSWORD`。该文件只用于本机开发，不提交到 Git。密码至少 16 位，留空禁用登录。若终端已导出同名变量，优先使用终端设置。已有环境先备份，再按[升级说明](db/README.md)补齐到 0004。
+后续从仓库根目录运行 `pnpm dev:server`，固定监听 `127.0.0.1:16666`。访问[壁纸网站](http://localhost:16666/)无需登录。网站默认与后台使用同一套数据，可单独[切换网页图库](#网页图库地址)，公开页面只列出已发布且分类可见的桌面作品。管理时打开 [http://localhost:16666/admin](http://localhost:16666/admin)，输入 `apps/server/.env.development.local` 中的 `ADMIN_PASSWORD`。该文件只用于本机开发，不提交到 Git。密码至少 16 位，留空禁用登录。若终端已导出同名变量，优先使用终端设置。已有环境先备份，再按[升级说明](db/README.md)补齐到 0006。
 
 默认的 `pnpm dev:server` 使用[本机 SQLite 与模拟双桶](db/README.md)，重启后继续读取 `apps/server/.wrangler/state/v3/`，无需重新建库或导入壁纸。仅在隔离测试时指定其他 `WALLPAPER_LOCAL_STATE`。不要在本地 D1 模式设置 `DATABASE_URL`。打开后台「系统设置 → API 文档」或直接访问[本机接口文档](http://localhost:16666/admin/api-docs)和 [OpenAPI](http://localhost:16666/openapi.yaml)。
 
@@ -45,6 +45,14 @@ NEXT_PUBLIC_WEB_CATALOG_URL=https://gallery.example.com pnpm dev:server
 只填 API 所在站点的根地址，不填 `/api/v1`、CDN 地址或密钥。[独立页面](../../docs/产品设计/README.md#访客网站)由服务端加载首屏数据，浏览器按返回的地址直连 CDN。在壁纸库中输入关键词可检查 `/web-api/wallpapers` 请求和图片域名。清空配置并重启即可恢复。同一时间只运行一个 16666 服务。
 
 此项不改变 `/admin`、原生客户端、本站数据库或 `MEDIA_BASE_URL`。发布构建时已固定该公开值，部署后只改运行时变量不会切换。前后台同站部署通常留空。
+
+## 系统配置
+
+在[系统配置](http://127.0.0.1:16666/admin/config)搜索、筛选并编辑已注册的配置。默认值和平台覆盖支持表单和 JSON，保存前可查看每个平台的生效值。参见[配置指南](../../docs/知识库/跨端/系统配置.md)。
+
+## 在线客服
+
+「系统设置 → 在线客服」仍可分别切换网站和 macOS。[0006 迁移](db/migrations/0006_system_config.sql)把两个开关原值保留在同一条配置中。新库两个平台均开启，移除平台覆盖后继承默认值，初始默认值为关闭。网站使用[根布局](src/app/layout.tsx)和 `next/script`，Mac 使用随包页面。更换脚本时修改[公开地址](public/support/knocket.json)并分别重新构建，详见[接入与检查](../../docs/知识库/跨端/Knocket在线客服.md)。
 
 ## 独立页面检查
 

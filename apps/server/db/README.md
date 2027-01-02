@@ -8,10 +8,12 @@
 | 0002 | 2026-12-28 | [0002_admin.sql](migrations/0002_admin.sql) | 单管理员会话摘要、有效期和登录限速，独立于图库数据 |
 | 0003 | 2026-12-29 | [D1 / SQLite](migrations/0003_numeric_ids.sql) · [PostgreSQL](postgres/0003_numeric_ids.sql) | 自增主键、数字外键和公开视图，保留 slug、文件路径及会话 |
 | 0004 | 2026-12-29 | [0004_image_sources.sql](migrations/0004_image_sources.sql) | 共用。登记母版键、静态图片摘要和已撤下的分发文件 |
+| 0005 | 2027-01-02 | [0005_customer_support.sql](migrations/0005_customer_support.sql) | 共用。独立单行表 `customer_support` 保存 `web` 与 `macos` 开关，均默认开启 |
+| 0006 | 2027-01-02 | [D1 / SQLite](migrations/0006_system_config.sql) · [PostgreSQL](postgres/0006_system_config.sql) | 建立 `system_config`，将原有两个开关迁入同一条 `customer_support` 配置 |
 
-## 升级到 0004
+## 升级到 0006
 
-0001、0002 和 0004 共用 SQL。0003 按数据库选择脚本，每个环境独立记录版本。升级前暂停写入，备份本机完整 `.wrangler/state` 或 PostgreSQL 数据库。升级后配套使用新版服务，检查作品及资源关联，再恢复写入。需要回退时还原对应备份和旧版服务。
+0001、0002、0004 和 0005 共用 SQL。0003 和 0006 按数据库选择脚本，每个环境独立记录版本。升级前暂停写入，备份本机完整 `.wrangler/state` 或 PostgreSQL 数据库。升级后配套使用新版服务，检查作品及资源关联，再恢复写入。需要回退时还原对应备份和旧版服务。
 
 在仓库根目录执行下列命令。Wrangler 按编号从 `migrations/` 应用本地 D1 尚未执行的迁移。
 
@@ -26,7 +28,20 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 \
   -f apps/server/db/migrations/0001_catalog.sql \
   -f apps/server/db/migrations/0002_admin.sql \
   -f apps/server/db/postgres/0003_numeric_ids.sql \
-  -f apps/server/db/migrations/0004_image_sources.sql
+  -f apps/server/db/migrations/0004_image_sources.sql \
+  -f apps/server/db/migrations/0005_customer_support.sql \
+  -f apps/server/db/postgres/0006_system_config.sql
+```
+
+## 系统配置
+
+`config_key` 唯一标识一个配置项。`config_name`、`config_group`、`value_type`、`description`、`sort_order` 用于管理。`default_value` 和 `platform_values` 均保存 JSON 文本，服务按[字段定义](../src/lib/system-config.ts)校验。保存时同时检查并递增 `version`，时间以毫秒记录。详见[跨端配置指南](../../../docs/知识库/跨端/系统配置.md)。
+
+0006 将 0005 中的两个开关分别写成显式覆盖，默认对象为 `{"enabled":false}`。原表 `customer_support` 保留为迁移时的快照，新旧接口都读写 `system_config`。回退时先留存最新配置，恢复配套的迁移前备份和旧服务，按需重新应用升级后的开关改动。可按键核对迁移结果。
+
+```sql
+SELECT config_key, default_value, platform_values, version
+FROM system_config WHERE config_key = 'customer_support';
 ```
 
 ## 编号和查询
@@ -76,6 +91,6 @@ pnpm --filter @wallpaper/server exec wrangler d1 execute DB --local --command "S
 
 ## 后续变更
 
-1. 保留已应用迁移，按编号新增 `0005_<变更名>.sql`，并在上表登记。
+1. 保留已应用迁移，按编号新增 `0007_<变更名>.sql`，并在上表登记。
 2. 修改已有列、约束或视图时，说明旧数据如何迁移及如何恢复。Wrangler 使用 `migrations/`。有方言差异时，将 PostgreSQL 对应版本放在 `postgres/` 并更新执行清单。
 3. 应用前分别在临时 D1 和 PostgreSQL 验证从空库建表、从上版升级和数据约束。发布或执行迁移是独立操作。

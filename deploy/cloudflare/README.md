@@ -59,6 +59,8 @@ jq -ce '{account_id,name,main,assets,compatibility_date,compatibility_flags,work
 
 以下命令仅用于独立的 [D1 迁移](../../apps/server/db/README.md)和本地构建预演。迁移会修改线上数据，仅在已确认目标、权限和备份后执行。常规代码发布走[自动部署](#自动部署)。
 
+首次发布系统配置前，先备份对应环境的 D1，依次补齐 [0005](../../apps/server/db/migrations/0005_customer_support.sql) 和 [0006](../../apps/server/db/migrations/0006_system_config.sql)。升级期间暂停修改开关。发布后分别用 `GET /api/v1/config?platform=web` 和 `?platform=macos` 核对 `customer_support.enabled` 与升级前的开关一致，再检查兼容接口 `GET /api/v1/support`。缺表时新客户端首次读取失败，入口隐藏。
+
 ```sh
 pnpm --dir apps/server exec wrangler d1 migrations list DB --remote --config ../../localDocs/wrangler.production.json
 pnpm --dir apps/server exec wrangler d1 migrations apply DB --remote --config ../../localDocs/wrangler.production.json

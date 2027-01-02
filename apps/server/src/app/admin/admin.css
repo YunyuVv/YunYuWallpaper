@@ -65,7 +65,8 @@ body:has(.admin) { margin:0 }
 .shell :is(.bar,nav,header,.toolbar,.tools,.tabs,.modes,.pages,.stepper,.filmbar,.caption,.actions) { display:flex; align-items:center }
 .shell .bar { min-height:76px; gap:6px }
 .shell nav { margin-left:clamp(28px,5vw,90px); gap:clamp(20px,2.5vw,44px) }
-.shell nav button { padding:0; position:relative; color:#50616a; min-height:76px; font-size:15px }
+.shell nav :is(button,a) { padding:0; position:relative; color:#50616a; min-height:76px; font-size:15px; white-space:nowrap }
+.shell nav a:hover { color:var(--blue); text-decoration:none }
 .shell nav button[aria-current],.shell nav button:hover:not(:disabled) { color:var(--blue); background:none }
 .shell nav button[aria-current] { font-weight:650 }
 .shell nav button[aria-current]::after { content:""; position:absolute; bottom:-1px; width:100%; height:3px; background:var(--blue); border-radius:4px 4px 0 0 }
@@ -200,6 +201,11 @@ body:has(.admin) { margin:0 }
 .shell .settings :is(label,div) { display:flex; align-items:center; justify-content:space-between; min-height:58px; border-top:1px solid var(--line); gap:15px }
 .shell .settings span { color:var(--muted); overflow-wrap:anywhere; text-align:right }
 .shell .settings select { width:165px }
+.shell .settings [role=switch] { appearance:none; width:40px; height:24px; padding:3px; margin:0; background:#84939e; border-radius:12px; cursor:pointer }
+.shell .settings [role=switch]::before { content:""; display:block; background:white; width:18px; height:18px; border-radius:50% }
+.shell .settings [role=switch]:checked { background:var(--blue) }
+.shell .settings [role=switch]:checked::before { transform:translateX(16px) }
+.shell .settings [role=switch]:disabled { opacity:.6; cursor:wait }
 
 /* 上传、编辑与预览窗口 */
 .shell dialog { color:var(--ink); background:white; border:0; padding:0; width:min(460px,94vw); border-radius:13px; box-shadow:0 22px 80px #091a3940; max-height:92dvh }
@@ -255,8 +261,11 @@ body:has(.admin) { margin:0 }
   .shell .swatches button { min-height:21px }
   .shell .tabs button { padding-inline:10px }
   .shell .tools { gap:8px }
-  .shell .bar,.shell nav button { min-height:66px }
+  .shell .bar,.shell nav :is(button,a) { min-height:66px }
   .shell main { padding-top:25px }
+}
+@media (min-width:961px) and (max-width:1180px) {
+  .shell .bar nav { margin-left:22px; gap:18px }
 }
 @media (max-width:960px) {
   .shell .catalog { display:flex; flex-direction:column }
@@ -292,8 +301,8 @@ body:has(.admin) { margin:0 }
   .shell .bar { flex-wrap:wrap; padding-block:12px; min-height:60px }
   .shell .mobile { display:inline-flex; margin-left:-10px }
   .shell .bar nav { display:none; width:100%; order:1; margin-left:0; justify-content:space-between; gap:3px; padding-top:5px }
-  .shell .bar nav.open { display:flex }
-  .shell .bar nav button { font-size:13px; min-height:36px }
+  .shell .bar nav.open { display:flex; flex-wrap:wrap }
+  .shell .bar nav :is(button,a) { font-size:13px; min-height:36px }
   .shell .tabs { gap:7px }
   .shell .tools { width:100% }
   .shell .search { flex:1 }

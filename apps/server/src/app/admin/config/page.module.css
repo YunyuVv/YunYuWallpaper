@@ -1,0 +1,85 @@
+/* 沿用管理后台的配色和控件，列表只显示各平台的最终值。 */
+.page > header, .title, .line, .drawer header, .drawer footer, .modes {
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+}
+.page > header { background:white; border-bottom:1px solid var(--line); padding:0 var(--pad); min-height:76px }
+.page > header a:first-child { color:var(--ink); text-decoration:none }
+.page > main { max-width:1500px; margin:auto; padding:32px var(--pad) 80px }
+.filters { display:grid; grid-template-columns:minmax(220px,1fr) repeat(4,minmax(108px,14%)); gap:12px; margin:24px 0 18px }
+.list { background:white; border:1px solid var(--line); border-radius:12px; overflow:hidden }
+.head,.row {
+  display:grid; grid-template-columns:1.35fr .85fr .8fr 1.7fr 1.25fr 62px; align-items:center;
+  gap:14px; padding:21px clamp(16px,2vw,30px); overflow-wrap:anywhere;
+}
+.head { padding-block:13px; background:#f9fbfc; font-weight:500 }
+.head,.row time,.page code,.mobile { font-size:13px; color:var(--muted) }
+.row { border-top:1px solid var(--line) }
+.row:hover { background:#fafcfd }
+.row strong { font-size:15px }
+.row > div > small,.page code { display:block; margin-top:4px }
+.page code,.page textarea,.preview pre { font:13px/1.65 ui-monospace,Menlo,monospace }
+.head > :last-child,.row > button { justify-self:end }
+.platforms { display:grid; gap:6px }
+.platforms > span { display:grid; grid-template-columns:65px auto 1fr; gap:8px; align-items:center }
+.state { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; color:var(--muted) }
+.state::before { content:""; width:7px; height:7px; border-radius:50%; background:#9aabb3 }
+.state[data-enabled=true] { color:#15654e }
+.state[data-enabled=true]::before { background:#25936d }
+.mobile { display:none }
+.empty,.notice { display:flex; align-items:center; justify-content:center; gap:10px }
+.empty { padding-block:64px; color:var(--muted) }
+.notice { position:fixed; left:50%; bottom:36px; transform:translateX(-50%); padding:11px 20px; border-radius:8px; background:var(--ink); color:white }
+
+/* 抽屉只有中间的编辑区滚动，冲突提示和保存按钮保持可见。 */
+.drawer {
+  --inset:clamp(16px,4vw,28px);
+  margin:0 0 0 auto; border:0; padding:0; color:var(--ink); background:white; box-shadow:-10px 0 60px #10273220;
+  width:min(540px,100vw); max-width:100%; height:100dvh; max-height:100dvh;
+}
+.drawer::backdrop { background:#1027325c }
+.drawer form { display:flex; flex-direction:column; height:100% }
+.drawer header,.drawer footer { flex:none; padding:16px var(--inset); flex-wrap:wrap }
+.drawer header { border-bottom:1px solid var(--line) }
+.drawer footer { justify-content:flex-end; border-top:1px solid var(--line); padding-bottom:max(16px,env(safe-area-inset-bottom)) }
+.drawer footer button:first-child { margin-right:auto }
+.drawer fieldset { min-inline-size:0 }
+.drawer .content { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; padding:20px var(--inset) 28px }
+.modes { justify-content:start; gap:3px; margin-bottom:20px }
+.modes button[aria-pressed=true] { background:var(--soft); color:var(--blue); font-weight:600 }
+.modes button:nth-child(3) { margin-left:auto }
+.drawer h3 { font-size:15px; margin:0; display:flex; align-items:center; gap:7px }
+.content > div > h3 { margin-bottom:12px }
+.fields + .line,.field + .line,.preview { margin-top:25px }
+.fields,.override { display:grid; gap:10px }
+.fields legend { margin-block:6px; font-weight:500 }
+.field { display:flex; align-items:center; justify-content:space-between; gap:10px }
+.field > :is(select,input,textarea) { width:52%; margin-left:auto }
+.drawer .override { background:var(--canvas); border:1px solid var(--line); margin-top:10px; padding:10px 16px 16px; border-radius:10px }
+.drawer .json,.preview pre { border-radius:9px; padding:14px 16px; tab-size:2 }
+.preview pre { background:#172f3c; color:#dbf1ed; margin:12px 0 0; overflow:auto }
+.content p[role=alert] { margin-top:12px; overflow-wrap:anywhere }
+.drawer .feedback { padding:10px var(--inset); background:#fff3f3 }
+
+@media (max-width:920px) {
+  .page > header { min-height:64px }
+  .page > main { padding-top:22px }
+  .filters { grid-template-columns:repeat(4,1fr); gap:8px; margin-top:18px }
+  .filters label { grid-column:1/-1 }
+  .head { display:none }
+  .row { grid-template-columns:minmax(0,1fr) auto; gap:10px; padding:16px 20px }
+  .row:nth-child(2) { border-top:0 }
+  .row > button { grid-area:1/2 }
+  .row > div:nth-child(2) { display:flex; gap:10px; align-items:baseline; color:var(--muted) }
+  .row > div > small { margin-top:0 }
+  .row > div:nth-child(3),.platforms,.row time { grid-column:1/-1 }
+  .row > div:nth-child(3) { display:flex; align-items:center; gap:8px; border-top:1px solid var(--line); padding-top:12px }
+  .mobile { display:inline-block; width:65px }
+}
+@media (max-width:540px) {
+  .page { --pad:16px }
+  .filters { grid-template-columns:1fr 1fr }
+  .drawer footer { gap:5px }
+  .drawer footer button { padding-inline:10px }
+  .drawer .override { padding-inline:12px }
+  .field { flex-wrap:wrap }
+}

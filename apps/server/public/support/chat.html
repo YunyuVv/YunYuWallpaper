@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>云屿壁纸 · 在线客服</title>
+  <style>
+    body { margin: 0; background: white; color: #1e293b; font: 14px system-ui }
+    body[data-config] { color-scheme: light dark; background: Canvas; color: CanvasText }
+    main { display: grid; place-content: center; justify-items: center; min-height: 100dvh; text-align: center }
+    button { font: inherit; color: white; background: #1269c6; border: 0; border-radius: 22px; padding: 10px 22px; cursor: pointer }
+    button:hover { background: #0957ab }
+    p:empty { display: none }
+  </style>
+</head>
+<body>
+  <main>
+    <p role="status">正在连接客服…</p>
+    <button type="button" hidden>重试</button>
+  </main>
+  <script type="module">
+    const statusText = document.querySelector("p");
+    const action = document.querySelector("button");
+
+    // 只接受官方安装页生成的公开地址，拒绝其他脚本、重复标识和附带凭据的配置。
+    function widgetURL(value) {
+      if (typeof value !== "string" || !value.startsWith("https://trtc.io/knocket-sdk/sdk.js?")) return null;
+      const url = new URL(value);
+      const params = url.searchParams;
+      if (url.hash || !params.get("identifier")?.trim()) return null;
+      for (const key of params.keys()) {
+        if (!["identifier", "type", "autoShow", "v"].includes(key) || params.getAll(key).length !== 1) return null;
+      }
+      if (params.has("v") && !/^\d+$/.test(params.get("v"))) return null;
+      return url.href;
+    }
+
+    // 脚本和连接都可能失败。重新加载独立页面，避免沿用旧回调或重复挂载组件。
+    function unavailable() {
+      if (failed) return;
+      failed = true;
+      clearTimeout(timer);
+      window.ContactWidgetOnReady = undefined;
+      statusText.textContent = "暂时无法连接客服";
+      action.hidden = false;
+      action.textContent = "重试";
+      action.onclick = () => location.reload();
+    }
+
+    // 关闭官方聊天面板后，用户可以直接继续对话，无需再次加载脚本。
+    function openChat() {
+      if (failed) return;
+      try {
+        const widget = window.contactWidget;
+        widget.hideFloat();
+        widget.open();
+        clearTimeout(timer);
+        statusText.textContent = "";
+        action.textContent = "继续对话";
+        action.onclick = openChat;
+        action.hidden = false;
+      } catch {
+        unavailable();
+      }
+    }
+
+    // 仅 Mac 宿主会注入包内配置，直接访问静态文件不能绕过网站开关加载客服。
+    async function connect() {
+      if (location.search || location.hash) history.replaceState(null, "", location.pathname);
+      const bundled = document.body.dataset.config;
+      if (!bundled) return unavailable();
+      const config = JSON.parse(atob(bundled));
+      const url = widgetURL(config.scriptURL);
+      if (failed || !url) return unavailable();
+      window.ContactWidgetOnReady = openChat;
+      const script = document.createElement("script");
+      script.async = true;
+      script.src = url;
+      script.onerror = unavailable;
+      document.head.append(script);
+    }
+
+    let failed = false;
+    const timer = setTimeout(unavailable, 30000);
+    connect().catch(unavailable);
+  </script>
+</body>
+</html>

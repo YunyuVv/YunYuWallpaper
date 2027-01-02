@@ -10,6 +10,7 @@ import { Editor, GroupEditor } from "./editor";
 import { Catalog, Cards, emptyFilters, type Filters } from "./catalog";
 import { BatchUpload } from "./batch-upload";
 import { BatchManage } from "./batch-manage";
+import { SupportSettings } from "./support-settings";
 import "./admin.css";
 import "./batch.css";
 
@@ -46,6 +47,7 @@ function Preferences({ library }: { library: Library }) {
     <h2>上传偏好</h2>
     <label>默认设备<select value={device} onChange={e => setDevice(e.target.value)}>{options(devices)}</select></label>
     <label>默认来源<select value={source} onChange={e => setSource(e.target.value)}>{options(sources)}</select></label>
+    <SupportSettings />
     <h2>运行环境</h2>
     <div>数据库<span>{library.database}</span></div>
     <div>资源分发<span>{library.media.startsWith("/") ? "本地模拟桶" : library.media}</span></div>
@@ -159,6 +161,7 @@ export default function Admin() {
         <Brand />
         <nav id="sections" className={drawer ? "open" : ""} aria-label="管理菜单">
           {nav("works")}{nav("categories", "分类")}{nav("tags", "标签")}{nav("collections", "专题")}{nav("overview")}
+          <a href="/admin/config">系统配置</a>
         </nav>
         <a className="dbLink" href="/admin/database" aria-label="数据库" title="数据库"><Database /><span>数据库</span></a>
         <a className="docsLink" href="/admin/api-docs" target="_blank" rel="noopener" aria-label="API 文档"><BookOpen /><span>API 文档</span></a>

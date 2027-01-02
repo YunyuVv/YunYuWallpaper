@@ -10,6 +10,8 @@
 | --- | --- | --- |
 | [apps/apple](apps/apple/README.md) | 一个 Xcode 工程、两个原生应用 Target | [macOS](apps/apple/macOS/README.md) · [iPhone 与 iPad](apps/apple/iOS/README.md) · [共享图库](apps/apple/Shared/README.md) |
 | [apps/server](apps/server/README.md) | Next.js 服务 | [访客网站](docs/产品设计/README.md#访客网站)、[管理后台](docs/产品设计/管理后台/README.md)、图库和发布接口 |
+| [系统配置](apps/server/src/app/admin/config/) | 一项配置一条记录，按平台合并默认值和覆盖值 | [本地管理](http://127.0.0.1:16666/admin/config) · [配置指南](docs/知识库/跨端/系统配置.md) |
+| [在线客服](apps/server/src/app/layout.tsx) | Knocket 支持网站和 macOS，云屿管理后台分别控制入口 | [配置与验证](docs/知识库/跨端/Knocket在线客服.md) |
 | [Windows](apps/windows/README.md) | .NET 10、WinUI 3 | 图库、沉浸预览、静态和视频壁纸 · [自动构建与下载](apps/windows/README.md#github-自动构建) |
 | [Android](apps/android/) | 原生客户端 | 预留目录，尚未初始化平台工程 |
 | [packages/api-contracts](packages/api-contracts/openapi.yaml) | 多端接口定义 | OpenAPI 图库与发布契约 |
